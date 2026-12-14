@@ -3,6 +3,7 @@ import Image from "next/image";
 import { CheckCircle2 } from "lucide-react";
 import RoundBale from "@/components/RoundBale";
 import { Button } from "@/components/ui/button";
+import NewHollandPartnerCta from "@/components/NewHollandPartnerCta";
 
 export default function LandingPage() {
   return (
@@ -41,6 +42,8 @@ export default function LandingPage() {
           <Bullet>See your full cut, rake, and bale timeline</Bullet>
           <Bullet>Understand your weather risk before you commit</Bullet>
         </div>
+
+        <NewHollandPartnerCta placement="landing" />
 
         <div className="mt-16 w-full max-w-lg rounded-2xl border border-white/10 bg-white/5 p-6 text-left backdrop-blur-sm">
           <p className="text-xs font-bold uppercase tracking-widest text-secondary">Coming soon</p>

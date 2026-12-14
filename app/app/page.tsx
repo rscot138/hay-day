@@ -34,6 +34,7 @@ import {
   Wheat
 } from "lucide-react";
 import RoundBale from "@/components/RoundBale";
+import NewHollandPartnerCta from "@/components/NewHollandPartnerCta";
 import GrassCut from "@/components/GrassCut";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -280,17 +281,20 @@ export default function Home() {
                   <RoundBale className="h-10 w-10" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">
                       Hay Days
-                </p>
-                <span className="rounded-full bg-secondary/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  {field.harvestMethod === "baleage" ? "Baleage" : "Dry hay"}
-                </span>
-              </div>
-              <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">
-                {field.name || "Current Field"}
-              </h1>
+                    </p>
+                    <p className="text-[10px] font-medium text-muted-foreground">
+                      Presented by New Holland
+                    </p>
+                    <span className="rounded-full bg-secondary/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                      {field.harvestMethod === "baleage" ? "Baleage" : "Dry hay"}
+                    </span>
+                  </div>
+                  <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">
+                    {field.name || "Current Field"}
+                  </h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -672,6 +676,8 @@ function HomeScreen({ field, decision, onFieldChange }: { field: FieldSettings; 
               ) : null}
             </div>
           </div>
+
+          <NewHollandPartnerCta placement="forecast" />
         </div>
       ) : (
         <div className={cn("relative overflow-hidden rounded-2xl p-5 shadow-lift sm:p-8", tone.text)}>
@@ -750,6 +756,8 @@ function HomeScreen({ field, decision, onFieldChange }: { field: FieldSettings; 
             <ActionStepper steps={steps} />
           </CardContent>
         </Card>
+
+        <NewHollandPartnerCta placement="forecast" />
 
         {isBaleage && decision.harvestComparison ? (
           <Card>
@@ -1568,6 +1576,8 @@ function FieldSetup({
           </div>
         </CardContent>
       </Card>
+
+      <NewHollandPartnerCta placement="field" />
 
       {showLocationModal ? (
         <LocationModal
