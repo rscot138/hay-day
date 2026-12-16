@@ -34,7 +34,7 @@ export default function LandingPage() {
         </p>
 
         <Button asChild className="mt-8 rounded-xl px-8 py-6 text-base font-bold shadow-lift">
-          <Link href="/app">Check Your Field</Link>
+          <Link href="/decision">Check Your Field</Link>
         </Button>
 
         <div className="mt-14 flex flex-col items-start gap-3 text-left text-sm text-white/80">

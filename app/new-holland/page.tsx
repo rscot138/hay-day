@@ -92,7 +92,7 @@ export default function NewHollandPage() {
               <a className="block rounded-lg px-4 py-3 text-sm font-semibold hover:bg-[#f1f3e8]" href="#dealer">
                 Find a dealer
               </a>
-              <a className="block rounded-lg px-4 py-3 text-sm font-semibold hover:bg-[#f1f3e8]" href="../app">
+              <a className="block rounded-lg px-4 py-3 text-sm font-semibold hover:bg-[#f1f3e8]" href="/decision">
                 Is today a HayDay?
               </a>
             </nav>

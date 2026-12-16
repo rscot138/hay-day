@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import RoundBale from "@/components/RoundBale";
 import NewHollandPartnerCta from "@/components/NewHollandPartnerCta";
+import HayDaysLoadingScreen from "@/components/HayDaysLoadingScreen";
 import GrassCut from "@/components/GrassCut";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,6 +61,7 @@ type ApiResult = {
 
 const STORAGE_KEY = "hay-decision-field-v1";
 const UNITS_KEY = "hay-day-units";
+const INITIAL_LOADING_MIN_MS = 900;
 
 const defaultField: FieldSettings = {
   name: "",
@@ -130,6 +132,33 @@ export default function Home() {
   const [hydrated, setHydrated] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
   const [unitsPref, setUnitsPref] = useState<UnitSystem | null>(null);
+  const [initialLoaderVisible, setInitialLoaderVisible] = useState(true);
+  const [loadingMessage, setLoadingMessage] = useState("Preparing your hay forecast...");
+  const initialLoadStartedAt = useRef(Date.now());
+  const initialLoadFinished = useRef(false);
+  const initialLoaderHideTimer = useRef<number | null>(null);
+
+  const finishInitialLoad = useCallback(() => {
+    if (initialLoadFinished.current) return;
+    initialLoadFinished.current = true;
+    const remaining = Math.max(
+      0,
+      INITIAL_LOADING_MIN_MS - (Date.now() - initialLoadStartedAt.current)
+    );
+    initialLoaderHideTimer.current = window.setTimeout(
+      () => setInitialLoaderVisible(false),
+      remaining
+    );
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (initialLoaderHideTimer.current !== null) {
+        window.clearTimeout(initialLoaderHideTimer.current);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const saved = window.localStorage.getItem(UNITS_KEY);
@@ -172,6 +201,7 @@ export default function Home() {
 
   const loadDecision = useCallback(async (nextField: FieldSettings) => {
     if (!Number.isFinite(nextField.latitude) || !Number.isFinite(nextField.longitude)) return;
+    setLoadingMessage("Checking weather conditions...");
     setState({ status: "loading" });
     try {
       const response = await fetch("/api/hay-decision", {
@@ -190,9 +220,11 @@ export default function Home() {
       }
 
       const data = (await response.json()) as ApiResult;
+      setLoadingMessage("Calculating your hay window...");
       setResult(data);
       setUpdatedAt(new Date());
       setState({ status: "ready" });
+      finishInitialLoad();
       track("decision generated", {
         recommendation: data.decision.recommendation,
         score: data.decision.score,
@@ -207,8 +239,9 @@ export default function Home() {
             ? error.message
             : "Weather data is unavailable. Next step: refresh or set a precise field location."
       });
+      finishInitialLoad();
     }
-  }, []);
+  }, [finishInitialLoad]);
 
   const locateField = useCallback(() => {
     if (!navigator.geolocation) {
@@ -217,9 +250,11 @@ export default function Home() {
         error: "Geolocation is not available. Next step: enter field coordinates in Field Setup."
       });
       setActiveTab("Field");
+      finishInitialLoad();
       return;
     }
 
+    setLoadingMessage("Preparing your hay forecast...");
     setState({ status: "locating" });
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -237,10 +272,11 @@ export default function Home() {
           error: "Location permission was not granted. Next step: enter coordinates in Field Setup."
         });
         setActiveTab("Field");
+        finishInitialLoad();
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 15 * 60 * 1000 }
     );
-  }, [field, loadDecision, saveField]);
+  }, [field, finishInitialLoad, loadDecision, saveField]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -404,8 +440,22 @@ export default function Home() {
         </>
         )}
 
-        {state.status === "locating" || state.status === "loading" ? (
-          <LoadingPanel locating={state.status === "locating"} />
+        {initialLoaderVisible ? (
+          <HayDaysLoadingScreen message={loadingMessage} />
+        ) : null}
+
+        {!initialLoaderVisible &&
+        (state.status === "locating" || state.status === "loading") ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            {state.status === "locating"
+              ? "Finding your field..."
+              : "Updating your forecast..."}
+          </div>
         ) : null}
 
         {state.status === "error" ? (
@@ -479,31 +529,6 @@ export default function Home() {
         </a>
       </footer>
     </main>
-  );
-}
-
-function LoadingPanel({ locating }: { locating: boolean }) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-4 p-5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          {locating ? (
-            <MapPin className="h-5 w-5" />
-          ) : (
-            <Loader2 className="h-5 w-5 animate-spin" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-bold tracking-tight">
-            {locating ? "Finding your field" : "Checking hay weather"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Pulling live weather and calculating the next cut, ted, and bale steps.
-          </p>
-        </div>
-        <div className="hidden h-2 w-2 animate-pulse rounded-full bg-primary sm:block" />
-      </CardContent>
-    </Card>
   );
 }
 
