@@ -1,5 +1,6 @@
 import Image from "next/image";
 import RoundBale from "@/components/RoundBale";
+import { presentingPartnerEnabled } from "@/app/lib/presenting-partner";
 
 export default function HayDaysLoadingScreen({
   message
@@ -34,20 +35,22 @@ export default function HayDaysLoadingScreen({
         </div>
         <p className="mt-[15px] text-xs font-medium text-[#718096]">{message}</p>
 
-        <div className="mt-12 flex w-full flex-col items-center">
-          <div aria-hidden="true" className="mb-[23px] h-px w-full max-w-[230px] bg-[#e5eaf0]" />
-          <p className="mb-[13px] text-[10px] font-bold tracking-[2.5px] text-[#8491a1]">
-            PRESENTED BY
-          </p>
-          <Image
-            src="/assets/new-holland-logo.png"
-            alt="New Holland Agriculture"
-            width={268}
-            height={82}
-            priority
-            className="block h-auto w-[165px] max-w-[60%] object-contain opacity-[0.88]"
-          />
-        </div>
+        {presentingPartnerEnabled && (
+          <div className="mt-12 flex w-full flex-col items-center">
+            <div aria-hidden="true" className="mb-[23px] h-px w-full max-w-[230px] bg-[#e5eaf0]" />
+            <p className="mb-[13px] text-[10px] font-bold tracking-[2.5px] text-[#8491a1]">
+              PRESENTED BY
+            </p>
+            <Image
+              src="/assets/new-holland-logo.png"
+              alt="New Holland Agriculture"
+              width={268}
+              height={82}
+              priority
+              className="block h-auto w-[165px] max-w-[60%] object-contain opacity-[0.88]"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import {
   ArrowRight,
   CircleDot,
@@ -10,12 +11,19 @@ import {
   Wind
 } from "lucide-react";
 import RoundBale from "@/components/RoundBale";
+import { presentingPartnerEnabled } from "@/app/lib/presenting-partner";
 
-export const metadata: Metadata = {
-  title: "New Holland Hay & Forage | Hay Days",
-  description:
-    "Explore New Holland hay and forage equipment, including mowers, tedders, rakes, and balers."
-};
+export function generateMetadata(): Metadata {
+  if (!presentingPartnerEnabled) {
+    return { title: "Hay Days" };
+  }
+
+  return {
+    title: "New Holland Hay & Forage | Hay Days",
+    description:
+      "Explore New Holland hay and forage equipment, including mowers, tedders, rakes, and balers."
+  };
+}
 
 const equipment = [
   {
@@ -45,6 +53,10 @@ const equipment = [
 ];
 
 export default function NewHollandPage() {
+  if (!presentingPartnerEnabled) {
+    notFound();
+  }
+
   return (
     <main className="min-h-screen bg-[#f7f5eb] text-[#123f2c]">
       <div className="mx-auto max-w-[1440px] overflow-hidden bg-[#fffdf6] shadow-[0_8px_32px_rgba(27,54,34,0.12)]">

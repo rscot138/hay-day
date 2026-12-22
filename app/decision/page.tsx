@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -46,6 +48,7 @@ import { cn } from "@/app/lib/utils";
 import { track } from "@/app/lib/analytics";
 import { getScorePhrase } from "@/app/lib/phrases";
 import { formatSavedDays } from "@/app/lib/hay-decision";
+import { presentingPartnerEnabled } from "@/app/lib/presenting-partner";
 import { defaultUnitSystem, formatRain, formatTemperature, UnitSystem } from "@/app/lib/units";
 import HaydayShareCard from "@/components/HaydayShareCard";
 
@@ -321,12 +324,24 @@ export default function Home() {
                     <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-primary">
                       Hay Days
                     </p>
-                    <p className="text-[10px] font-medium text-muted-foreground">
-                      Presented by New Holland
-                    </p>
-                    <span className="rounded-full bg-secondary/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                      {field.harvestMethod === "baleage" ? "Baleage" : "Dry hay"}
-                    </span>
+                    {presentingPartnerEnabled && (
+                      <div className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                        <span>Presented by</span>
+                        <Link
+                          href="/new-holland"
+                          aria-label="Visit New Holland"
+                          className="relative inline-flex h-3.5 w-[46px] items-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <Image
+                            src="/assets/new-holland-logo.png"
+                            alt="New Holland"
+                            width={268}
+                            height={82}
+                            className="absolute left-0 top-1/2 h-3.5 w-auto origin-left -translate-y-1/2 scale-[2]"
+                          />
+                        </Link>
+                      </div>
+                    )}
                   </div>
                   <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">
                     {field.name || "Current Field"}
@@ -521,7 +536,7 @@ export default function Home() {
       </div>
       <footer className="border-t border-border/50 py-4 text-center text-xs font-medium text-muted-foreground">
         <p className="text-sm text-gray-500 mt-2 max-w-md mx-auto">
-          Built to help you make the call - not make it for you. Weather shifts fast, so always use your own judgment.
+          Weather shifts fast, so always use your own judgment.
         </p>
         Powered by{" "}
         <a href="https://www.homesteadcommerce.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground transition-colors">
@@ -928,40 +943,43 @@ function ActionStepper({ steps }: { steps: { icon: React.ReactNode; label: strin
 
 function BreakdownScreen({ decision, weather, units }: { decision: HayDecision; weather: WeatherSummary; units: UnitSystem }) {
   return (
-    <section className="grid gap-4 md:grid-cols-3">
-      <MetricCard
-        icon={<Sun className="h-5 w-5 text-primary" />}
-        title="Drying Conditions"
-        summary={decision.breakdown.drying.summary}
-        stats={[
-          ["Sun hours", `${decision.breakdown.drying.sunHours}`],
-          ["Drying hours", `${decision.breakdown.drying.dryingHours}`],
-          ["Wind", `${decision.breakdown.drying.averageWind} mph`],
-          ["Humidity", `${decision.breakdown.drying.averageHumidity}%`]
-        ]}
-      />
-      <MetricCard
-        icon={<Droplets className="h-5 w-5 text-primary" />}
-        title="Rain Risk"
-        summary={decision.breakdown.rain.summary}
-        stats={[
-          ["Max probability", `${decision.breakdown.rain.maxProbability}%`],
-          ["Rain in curing", formatRain(decision.breakdown.rain.amountDuringCuring, units)],
-          ["Last 24h", formatRain(weather.recent.precipitationLast24h, units)],
-          ["Since rain", weather.recent.hoursSinceLastRain === null ? "No recent rain" : `${weather.recent.hoursSinceLastRain} h`]
-        ]}
-      />
-      <MetricCard
-        icon={<MapPin className="h-5 w-5 text-primary" />}
-        title="Field Conditions"
-        summary={decision.breakdown.field.summary}
-        stats={[
-          ["Base dry time", `${decision.breakdown.field.baseDryingHours} h`],
-          ["Estimate", `${decision.dryingHours} h`],
-          ["Moisture penalty", `${decision.breakdown.field.residualPenalty}`],
-          ["Dew penalty", `${decision.breakdown.field.dewPenalty}`]
-        ]}
-      />
+    <section className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        <MetricCard
+          icon={<Sun className="h-5 w-5 text-primary" />}
+          title="Drying Conditions"
+          summary={decision.breakdown.drying.summary}
+          stats={[
+            ["Sun hours", `${decision.breakdown.drying.sunHours}`],
+            ["Drying hours", `${decision.breakdown.drying.dryingHours}`],
+            ["Wind", `${decision.breakdown.drying.averageWind} mph`],
+            ["Humidity", `${decision.breakdown.drying.averageHumidity}%`]
+          ]}
+        />
+        <MetricCard
+          icon={<Droplets className="h-5 w-5 text-primary" />}
+          title="Rain Risk"
+          summary={decision.breakdown.rain.summary}
+          stats={[
+            ["Max probability", `${decision.breakdown.rain.maxProbability}%`],
+            ["Rain in curing", formatRain(decision.breakdown.rain.amountDuringCuring, units)],
+            ["Last 24h", formatRain(weather.recent.precipitationLast24h, units)],
+            ["Since rain", weather.recent.hoursSinceLastRain === null ? "No recent rain" : `${weather.recent.hoursSinceLastRain} h`]
+          ]}
+        />
+        <MetricCard
+          icon={<MapPin className="h-5 w-5 text-primary" />}
+          title="Field Conditions"
+          summary={decision.breakdown.field.summary}
+          stats={[
+            ["Base dry time", `${decision.breakdown.field.baseDryingHours} h`],
+            ["Estimate", `${decision.dryingHours} h`],
+            ["Moisture penalty", `${decision.breakdown.field.residualPenalty}`],
+            ["Dew penalty", `${decision.breakdown.field.dewPenalty}`]
+          ]}
+        />
+      </div>
+      <NewHollandPartnerCta placement="forecast" />
     </section>
   );
 }
@@ -1161,6 +1179,7 @@ function TimelineScreen({ decision, weather, units }: { decision: HayDecision; w
           </div>
         </CardContent>
       </Card>
+      <NewHollandPartnerCta placement="forecast" />
     </section>
   );
 }

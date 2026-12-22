@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Wind } from "lucide-react";
+import { presentingPartnerEnabled } from "@/app/lib/presenting-partner";
 
 type NewHollandPartnerCtaProps = {
   placement: "landing" | "forecast" | "field";
@@ -9,6 +10,10 @@ type NewHollandPartnerCtaProps = {
 export default function NewHollandPartnerCta({
   placement
 }: NewHollandPartnerCtaProps) {
+  if (!presentingPartnerEnabled) {
+    return null;
+  }
+
   if (placement === "landing") {
     return (
       <Link
@@ -38,27 +43,35 @@ export default function NewHollandPartnerCta({
     return (
       <Link
         href="/new-holland"
-        className="group flex w-full items-center justify-between gap-3 rounded-xl border border-[#d6e2e8] bg-[#f7fbfd] px-3.5 py-3 text-left shadow-sm transition hover:border-[#9dbbd0] hover:bg-[#eff6fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-4"
+        className="group relative isolate flex min-h-[112px] w-full items-center overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card transition hover:-translate-y-0.5 hover:shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <span className="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#074da5] text-white"
-          >
-            <Wind className="h-5 w-5" strokeWidth={2.5} />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-[10px] font-black uppercase tracking-wide text-[#074da5]">
-              Presented by New Holland
-            </span>
-            <span className="mt-0.5 block text-sm font-semibold leading-snug text-foreground">
+        <Image
+          src="/hero-bg.jpg"
+          alt=""
+          fill
+          sizes="(max-width: 1024px) 100vw, 40vw"
+          className="absolute inset-0 -z-20 object-cover object-[64%_78%]"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#fffdf6] via-[#fffdf6]/95 to-[#fffdf6]/20"
+        />
+        <Image
+          src="/assets/new-holland-logo.png"
+          alt="New Holland"
+          width={268}
+          height={82}
+          className="absolute left-4 top-3 h-9 w-auto shrink-0 sm:left-5"
+        />
+        <span className="relative flex w-full items-center px-4 py-4 sm:px-5">
+          <span className="min-w-0 flex-1 pr-14">
+            <span className="block whitespace-nowrap text-sm font-semibold leading-snug text-[#19364f] sm:text-base">
               Looking to upgrade your efficiency?
             </span>
           </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#074da5]">
-          Click here
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <span className="absolute right-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ffcf37] text-[#173c2a] transition group-hover:translate-x-0.5 sm:right-5">
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </span>
         </span>
       </Link>
     );
@@ -80,22 +93,20 @@ export default function NewHollandPartnerCta({
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-gradient-to-r from-[#fffdf6] via-[#fffdf6]/95 to-[#fffdf6]/20"
       />
-      <span className="relative flex w-full items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5">
-        <span
-          aria-hidden="true"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#074da5] text-white shadow-sm"
-        >
-          <Wind className="h-6 w-6" strokeWidth={2.5} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-black uppercase tracking-wide text-[#074da5]">
-            New Holland
-          </span>
-          <span className="mt-0.5 block max-w-[250px] text-sm font-semibold leading-snug text-[#19364f] sm:text-base">
-            Explore hay &amp; forage equipment
+      <Image
+        src="/assets/new-holland-logo.png"
+        alt="New Holland"
+        width={268}
+        height={82}
+        className="absolute left-4 top-3 h-9 w-auto shrink-0 sm:left-5"
+      />
+      <span className="relative flex w-full items-center px-4 py-4 sm:px-5">
+        <span className="min-w-0 flex-1 pr-12">
+          <span className="block max-w-[250px] text-sm font-semibold leading-snug text-[#19364f] sm:text-base">
+            Get ahead of the forecast with upgraded equipment
           </span>
         </span>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ffcf37] text-[#173c2a] transition group-hover:translate-x-0.5">
+        <span className="absolute right-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ffcf37] text-[#173c2a] transition group-hover:translate-x-0.5 sm:right-5">
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </span>
       </span>
