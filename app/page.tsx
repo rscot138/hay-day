@@ -3,6 +3,7 @@ import Image from "next/image";
 import { CheckCircle2 } from "lucide-react";
 import RoundBale from "@/components/RoundBale";
 import { Button } from "@/components/ui/button";
+import NewHollandPartnerCta from "@/components/NewHollandPartnerCta";
 
 export default function LandingPage() {
   return (
@@ -33,7 +34,7 @@ export default function LandingPage() {
         </p>
 
         <Button asChild className="mt-8 rounded-xl px-8 py-6 text-base font-bold shadow-lift">
-          <Link href="/app">Check Your Field</Link>
+          <Link href="/decision">Check Your Field</Link>
         </Button>
 
         <div className="mt-14 flex flex-col items-start gap-3 text-left text-sm text-white/80">
@@ -41,6 +42,8 @@ export default function LandingPage() {
           <Bullet>See your full cut, rake, and bale timeline</Bullet>
           <Bullet>Understand your weather risk before you commit</Bullet>
         </div>
+
+        <NewHollandPartnerCta placement="landing" />
 
         <div className="mt-16 w-full max-w-lg rounded-2xl border border-white/10 bg-white/5 p-6 text-left backdrop-blur-sm">
           <p className="text-xs font-bold uppercase tracking-widest text-secondary">Coming soon</p>
@@ -52,7 +55,7 @@ export default function LandingPage() {
 
       <footer className="absolute bottom-0 w-full border-t border-white/10 py-4 text-center text-xs font-medium text-white/50">
         <p className="text-sm text-white/40 mt-2 max-w-md mx-auto">
-          Built to help you make the call - not make it for you. Weather shifts fast, so always use your own judgment.
+          Weather shifts fast, so always use your own judgment.
         </p>
         Powered by{" "}
         <a href="https://www.homesteadcommerce.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white transition-colors">

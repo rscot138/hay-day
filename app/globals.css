@@ -87,9 +87,27 @@ select {
   animation: phrase-fade-in 0.5s ease-out;
 }
 
+@keyframes hay-days-progress-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+.hay-days-progress-bar {
+  animation: hay-days-progress-sweep 1.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-phrase-fade {
+  .animate-phrase-fade,
+  .hay-days-progress-bar {
     animation: none;
+  }
+
+  .hay-days-progress-bar {
+    width: 100%;
   }
 }
 
