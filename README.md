@@ -23,6 +23,13 @@ Open `http://localhost:3000`.
 
 This app is Vercel-ready. Push the repository and import it as a Next.js project. No API keys are required for Open-Meteo.
 
+## Supabase
+
+Hay Days uses a dedicated Supabase project. See [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)
+for project creation, local setup, migrations, RLS, environment variables,
+Stripe boundary guidance, and approval requirements. The documented setup must
+not be applied to the Cut Sheets or another Homestead Commerce project.
+
 ## Notes
 
 The app does not use mock weather. If location permission is denied, enter latitude and longitude in Field Setup so the API can fetch live data before making a recommendation.
