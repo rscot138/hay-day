@@ -54,6 +54,8 @@ The initial migrations create:
 - `hay_alert_preferences`: user/field alert settings.
 - `hay_alert_evaluations`: trusted condition evaluations separated from forecast
   retrieval and email delivery.
+- `hay_alert_evaluation_runs`: one persisted row per evaluation attempt,
+  including no-event, skipped, and failed outcomes.
 - `hay_alert_history`: trusted notification and delivery outcomes.
 - `hay_alert_types`: server-maintained alert type catalog.
 - `hay_stripe_events`: Stripe webhook event ledger for safe retries.
@@ -188,6 +190,9 @@ The new migrations add:
 - alert preferences, trusted alert evaluations, and trusted notification/delivery
   history;
 - a Hay Days Stripe webhook event ledger.
+- a separate P05 evaluation-run ledger and transactional alert transition RPC
+  (see [ALERT_EVALUATION.md](./ALERT_EVALUATION.md)); this migration is not
+  currently applied to the hosted project.
 
 ### Forecast processing timestamps
 

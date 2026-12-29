@@ -30,6 +30,11 @@ for project creation, local setup, migrations, RLS, environment variables,
 Stripe boundary guidance, and approval requirements. The documented setup must
 not be applied to the Cut Sheets or another Homestead Commerce project.
 
+For the P04 shared forecast service and P05 server-side alert engine, see
+[docs/FORECAST_SERVICE.md](docs/FORECAST_SERVICE.md) and
+[docs/ALERT_EVALUATION.md](docs/ALERT_EVALUATION.md). The P05 migration is
+separate and must be applied to an approved target before invoking the engine.
+
 ## Notes
 
 The app does not use mock weather. If location permission is denied, enter latitude and longitude in Field Setup so the API can fetch live data before making a recommendation.
