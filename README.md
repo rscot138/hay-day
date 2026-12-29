@@ -35,6 +35,9 @@ For the P04 shared forecast service and P05 server-side alert engine, see
 [docs/ALERT_EVALUATION.md](docs/ALERT_EVALUATION.md). The P05 migration is
 separate and must be applied to an approved target before invoking the engine.
 
+For account routes, Supabase Auth configuration, and repeatable auth checks, see
+[docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
+
 ## Notes
 
 The app does not use mock weather. If location permission is denied, enter latitude and longitude in Field Setup so the API can fetch live data before making a recommendation.

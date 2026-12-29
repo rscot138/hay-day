@@ -37,6 +37,16 @@ export default function LandingPage() {
           <Link href="/decision">Check Your Field</Link>
         </Button>
 
+        <p className="mt-4 text-sm text-white/80">
+          <Link className="underline underline-offset-4 hover:text-white" href="/login">
+            Sign in
+          </Link>
+          <span className="px-2 text-white/50">or</span>
+          <Link className="underline underline-offset-4 hover:text-white" href="/register">
+            create an account
+          </Link>
+        </p>
+
         <div className="mt-14 flex flex-col items-start gap-3 text-left text-sm text-white/80">
           <Bullet>Know if you should cut now or wait</Bullet>
           <Bullet>See your full cut, rake, and bale timeline</Bullet>

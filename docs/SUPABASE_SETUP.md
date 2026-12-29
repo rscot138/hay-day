@@ -89,6 +89,9 @@ Copy `.env.example` to `.env.local` for local development.
 
 - `NEXT_PUBLIC_SUPABASE_URL`: URL of the **Hay Days** Supabase project.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Hay Days publishable/anon key.
+- `NEXT_PUBLIC_SITE_URL`: optional canonical application origin used to create
+  email callback URLs. Set it to the deployed HTTPS origin in each deployment;
+  local development can use `http://localhost:3000`.
 - `NEXT_PUBLIC_POSTHOG_KEY`: optional Hay Days PostHog key override.
 - `NEXT_PUBLIC_POSTHOG_HOST`: optional Hay Days PostHog host override.
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`: Hay Days Stripe publishable key, when
@@ -97,6 +100,11 @@ Copy `.env.example` to `.env.local` for local development.
 
 Public variables are visible to every browser. Never put a Supabase service-role
 key or Stripe secret in a `NEXT_PUBLIC_*` variable.
+
+The authentication implementation uses only the Hay Days public anon key with
+Supabase Auth and user-scoped RLS. It does not use the service-role key for
+sign-in, profile reads, or account access. See
+[AUTHENTICATION.md](./AUTHENTICATION.md) for dashboard setup and flow checks.
 
 ### Server-only
 
