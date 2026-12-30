@@ -38,6 +38,9 @@ separate and must be applied to an approved target before invoking the engine.
 For account routes, Supabase Auth configuration, and repeatable auth checks, see
 [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 
+For Stripe Checkout, Customer Portal, webhooks, entitlements, and test-mode
+setup, see [docs/STRIPE_INTEGRATION.md](docs/STRIPE_INTEGRATION.md).
+
 ## Notes
 
 The app does not use mock weather. If location permission is denied, enter latitude and longitude in Field Setup so the API can fetch live data before making a recommendation.

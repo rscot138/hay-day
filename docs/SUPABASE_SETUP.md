@@ -113,6 +113,10 @@ sign-in, profile reads, or account access. See
 - `GOOGLE_GEOCODE_KEY`: Google geocoding server key.
 - `STRIPE_SECRET_KEY`: Hay Days Stripe secret key.
 - `STRIPE_WEBHOOK_SECRET`: Hay Days Stripe webhook signing secret.
+- `STRIPE_MONTHLY_PRICE_ID`: Hay Days test/live monthly recurring Price ID.
+- `STRIPE_ANNUAL_PRICE_ID`: Hay Days test/live annual recurring Price ID.
+- `STRIPE_TRIAL_PRO_ENABLED`: set `true` only when a legitimate Stripe trial
+  is configured and trialing users should receive Pro.
 
 Server-only variables must be configured in the Hay Days Vercel project or
 another approved Hay Days deployment environment. They must not be committed.
@@ -126,6 +130,10 @@ configuration. Trusted webhook code should update
 
 Use Stripe test credentials for local and preview environments. Production
 credentials require approval and secure environment configuration.
+
+See [STRIPE_INTEGRATION.md](./STRIPE_INTEGRATION.md) for required Stripe
+products, prices, webhook events, Customer Portal setup, test-mode flow, and
+the failed-payment period-end policy.
 
 ## RLS and service-role guidance
 

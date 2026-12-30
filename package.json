@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test tests/auth-redirects.test.ts",
+    "test:billing": "tsx --test tests/billing.test.ts",
     "test:forecast": "tsx --test tests/forecast-service.test.ts",
     "test:alerts": "tsx --test tests/alert-engine.test.ts"
   },
@@ -26,6 +27,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-leaflet": "^5.0.0",
+    "stripe": "^23.4.0",
     "tailwind-merge": "^2.5.5"
   },
   "devDependencies": {
