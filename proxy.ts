@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAuthRedirect } from "@/app/lib/auth/redirects";
 import { getSupabasePublicConfig } from "@/app/lib/supabase/config";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { url, anonKey } = getSupabasePublicConfig();
   let response = NextResponse.next({ request });
 
