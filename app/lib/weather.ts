@@ -55,6 +55,26 @@ export async function fetchWeather(latitude: number, longitude: number) {
   }
 
   const raw = (await response.json()) as OpenMeteoResponse;
+  const hourly = raw?.hourly;
+  const requiredSeries = [
+    hourly?.time,
+    hourly?.precipitation_probability,
+    hourly?.precipitation,
+    hourly?.temperature_2m,
+    hourly?.relative_humidity_2m,
+    hourly?.wind_speed_10m,
+    hourly?.cloud_cover
+  ];
+  if (
+    !Number.isFinite(raw?.latitude) ||
+    !Number.isFinite(raw?.longitude) ||
+    !raw?.timezone ||
+    !hourly ||
+    !hourly.time?.length ||
+    requiredSeries.some((series) => !Array.isArray(series) || series.length !== hourly.time.length)
+  ) {
+    throw new Error("Open-Meteo returned an incomplete hourly forecast.");
+  }
   const normalized = normalizeWeather(raw, lat, lon);
   cache.set(key, {
     expiresAt: Date.now() + 15 * 60 * 1000,

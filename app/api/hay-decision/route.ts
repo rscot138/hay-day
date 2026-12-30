@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { calculateHayDecision } from "@/app/lib/hay-decision";
-import { fetchWeather } from "@/app/lib/weather";
+import {
+  HayForecastServiceError,
+  runHayForecast
+} from "@/app/lib/server/hay-forecast";
 import { FieldSettings } from "@/app/types/hay";
 
 export const runtime = "edge";
@@ -33,8 +35,8 @@ export async function POST(request: Request) {
       longitude
     };
 
-    const weather = await fetchWeather(latitude, longitude);
-    const decision = calculateHayDecision({ field, weather });
+    const result = await runHayForecast({ latitude, longitude, field });
+    const { weather, decision } = result;
 
     return NextResponse.json(
       { weather, decision },
@@ -45,10 +47,26 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
+    if (
+      error instanceof HayForecastServiceError &&
+      error.code === "INVALID_COORDINATES"
+    ) {
+      return NextResponse.json(
+        { error: error.message, detail: error.message },
+        { status: 400 }
+      );
+    }
+    const detail =
+      error instanceof HayForecastServiceError &&
+      error.cause instanceof Error
+        ? error.cause.message
+        : error instanceof Error
+          ? error.message
+          : "Unknown error";
     return NextResponse.json(
       {
         error: "Unable to calculate a hay decision right now.",
-        detail: error instanceof Error ? error.message : "Unknown error"
+        detail
       },
       { status: 500 }
     );
