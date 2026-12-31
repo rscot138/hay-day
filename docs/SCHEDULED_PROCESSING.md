@@ -1,9 +1,10 @@
 # P07 scheduled processing
 
-The single Vercel Cron entry invokes
-`GET /api/internal/scheduled-processing` at `0 */6 * * *` (UTC). It uses
-P04 forecasts and P05 alert evaluation, then runs a bounded P06 email delivery
-pass. It does not call the public forecast API.
+The single Vercel Schedule invokes
+`GET /api/internal/scheduled-processing` at `0 */6 * * *` (UTC), subject to
+Vercel's scheduling jitter. It uses P04 forecasts and P05 alert evaluation,
+then runs a bounded P06 email delivery pass. It does not call the public
+forecast API.
 
 ## Setup
 
@@ -14,9 +15,12 @@ pass. It does not call the public forecast API.
    in the server environment. Vercel sends it in the bearer authorization
    header. Configure the Supabase service-role and P06 Resend settings too;
    never expose secrets through client environment variables.
-3. Vercel Pro or Enterprise is required for a six-hour cron. Deploy only
-   after approving the migration and checking the deployed cron configuration.
-   Neither deployment nor a hosted P07 test has been performed.
+3. Vercel Schedules are in beta and available on all plans. Hobby uses a
+   15-minute jitter window; Pro and Enterprise default to one minute. Deploy
+   only after approving the migration. New production schedules start active,
+   even if legacy Cron Jobs were disabled. Check the schedule and its execution
+   history after deployment. Neither deployment nor a hosted P07 test has been
+   performed.
 
 ## Processing and operations
 
@@ -34,6 +38,9 @@ eligibility. Only the oldest active Free field is eligible; upgrades restore
 only billing-disabled schedules. Preference-disabled evaluations are skipped.
 Forecast failures record a failed evaluation and schedule a retry after six
 hours. Incomplete forecast data cannot create favorable alerts.
+Because due times are measured from the actual evaluation, jitter or delayed
+runs can make the next invocation arrive too early; that field then waits
+until a later invocation.
 
 Claims use database row locks and ten-minute leases. P05 completion, alert
 events, notifications, and schedule advancement commit together only if the
@@ -46,6 +53,6 @@ five-minute maximum duration is shorter than the lease.
 `npm run test:scheduling` tests the migration chain, claim and completion
 fencing, entitlement changes, retries, and worker isolation in an embedded
 database. It is not a substitute for hosted PostgreSQL multi-connection
-concurrency testing or a real Vercel Cron invocation. P06 ambiguous
+concurrency testing or a real Vercel Schedule invocation. P06 ambiguous
 provider submissions still require manual reconciliation as described in
 [EMAIL_DELIVERY.md](./EMAIL_DELIVERY.md).

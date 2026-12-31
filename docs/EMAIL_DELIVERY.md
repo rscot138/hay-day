@@ -21,7 +21,7 @@ P05 so additional channels can have their own delivery state.
    delivery table has RLS enabled, and its three worker RPCs are executable by
    `service_role`, not `anon` or `authenticated`. Application code has not
    been deployed.
-4. P07 configures one six-hour Vercel Cron invocation that also attempts up to
+4. P07 configures one six-hour Vercel Schedule invocation that also attempts up to
    five email deliveries. See [SCHEDULED_PROCESSING.md](./SCHEDULED_PROCESSING.md)
    for migration and deployment prerequisites. Alternatively, trusted
    infrastructure may `POST` to `/api/internal/email-deliveries` with
