@@ -60,6 +60,11 @@ The initial migrations create:
 - `hay_alert_types`: server-maintained alert type catalog.
 - `hay_stripe_events`: Stripe webhook event ledger for safe retries.
 
+The saved-field extension is documented in
+[SAVED_FIELDS.md](./SAVED_FIELDS.md). Its migration adds time-zone and soft
+archive state to `hay_fields`, plus retry-safe guest import and schedule
+eligibility controls.
+
 The core migration includes constraints and indexes. The RLS migration enables
 RLS on all four tables and grants authenticated users access only to their own
 rows. Subscription insert/update/delete policies are intentionally omitted;
@@ -148,6 +153,8 @@ the failed-payment period-end policy.
   browser client from forging `source = 'system'` alert evaluations.
 - The separate `hay_evaluation_schedules` table has authenticated read-only
   RLS. Schedule creation and updates are trusted-server operations.
+- Saved-field archival is soft: schedules are disabled, while field-linked
+  notification and evaluation history remains available to the owning user.
 - Authenticated users can read their own alert preferences and alert
   evaluations/history, but evaluations and history have no client write
   policies. Alert history and evaluation writes belong to trusted server

@@ -133,6 +133,14 @@ an authenticated/verified user ID from trusted server context. P05 does not
 create a cron route or service endpoint and does not change subscription
 entitlement behavior.
 
+The saved-field integration limits Free accounts to the oldest active field
+for evaluation eligibility. Additional active fields are locked and their
+schedules are marked billing-disabled on downgrade; a later Pro upgrade
+restores only schedules disabled for this reason. Archiving disables that
+field's schedule without deleting its alert or notification history. See
+[SAVED_FIELDS.md](./SAVED_FIELDS.md) for field ownership, migration, and
+guest-import behavior.
+
 P06 may consume `hay_alert_history` rows with `delivery_status = 'pending'`.
 Email sender idempotency and handling of ambiguous provider outcomes remain the
 P06 implementation contract. The current delivery enum has no `processing`
