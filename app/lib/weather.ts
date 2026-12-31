@@ -47,7 +47,8 @@ export async function fetchWeather(latitude: number, longitude: number) {
   });
 
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-    next: { revalidate: 900 }
+    next: { revalidate: 900 },
+    signal: AbortSignal.timeout(20_000)
   });
 
   if (!response.ok) {
@@ -71,7 +72,11 @@ export async function fetchWeather(latitude: number, longitude: number) {
     !raw?.timezone ||
     !hourly ||
     !hourly.time?.length ||
-    requiredSeries.some((series) => !Array.isArray(series) || series.length !== hourly.time.length)
+    requiredSeries.some((series) => !Array.isArray(series) || series.length !== hourly.time.length) ||
+    hourly.time.some((time) => typeof time !== "string" || !Number.isFinite(Date.parse(time))) ||
+    requiredSeries.slice(1).some((series) =>
+      series.some((value) => typeof value !== "number" || !Number.isFinite(value))
+    )
   ) {
     throw new Error("Open-Meteo returned an incomplete hourly forecast.");
   }

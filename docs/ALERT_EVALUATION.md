@@ -21,11 +21,11 @@ infrastructure after it derives the user ID from verified server context; never
 pass client-provided user IDs, field ownership, alert type lists, or preferences
 through a public endpoint.
 
-The new migration
-`supabase/migrations/20261229000000_hay_days_alert_engine.sql` is not applied
-to the hosted database. It creates the evaluation-run ledger, adds the two P05
-alert types to the server-controlled catalog, and installs the transactional
-completion function. Apply it only to an approved target after reviewing it.
+The migration `supabase/migrations/20261229000000_hay_days_alert_engine.sql`
+creates the evaluation-run ledger, adds the two P05 alert types to the
+server-controlled catalog, and installs the transactional completion
+function. It was applied to the approved Hay Days project; see
+[SAVED_FIELDS.md](./SAVED_FIELDS.md) for the later migration verification.
 
 ## Alert rules
 
@@ -141,14 +141,11 @@ field's schedule without deleting its alert or notification history. See
 [SAVED_FIELDS.md](./SAVED_FIELDS.md) for field ownership, migration, and
 guest-import behavior.
 
-P06 may consume `hay_alert_history` rows with `delivery_status = 'pending'`.
-Email sender idempotency and handling of ambiguous provider outcomes remain the
-P06 implementation contract. The current delivery enum has no `processing`
-claim state or lease fields. Before concurrent email workers are introduced,
-P06 should add a reviewed claim/lease mechanism (for example a claim token and
-lease expiry plus a database RPC using `FOR UPDATE SKIP LOCKED`) so a worker can
-atomically claim pending rows and recover abandoned claims. Do not have workers
-read pending rows and send without a claim.
+P06 consumes pending `hay_alert_history` rows using a separate per-channel
+delivery ledger, service-role claim RPC, and Resend idempotency key. See
+[EMAIL_DELIVERY.md](./EMAIL_DELIVERY.md) for deployment prerequisites, retries,
+ambiguous outcomes, and operator reconciliation. P05 remains independent of
+the delivery provider.
 
 ## Tests
 

@@ -20,20 +20,32 @@ export async function getHayDaysEntitlement(
   userId: string,
   now = new Date()
 ): Promise<HayEntitlementResult> {
-  if (!isUuid(userId)) return unavailableEntitlement();
+  return (await getHayDaysEntitlementSnapshot(userId, now)).entitlement;
+}
+
+export async function getHayDaysEntitlementSnapshot(
+  userId: string,
+  now = new Date()
+): Promise<{ entitlement: HayEntitlementResult; subscriptionUpdatedAt: string | null }> {
+  if (!isUuid(userId)) {
+    return { entitlement: unavailableEntitlement(), subscriptionUpdatedAt: null };
+  }
   try {
     const client = createSupabaseAdminClient();
     const { data, error } = await client
       .from("hay_subscriptions")
       .select(
-        "status,billing_interval,current_period_end,cancel_at_period_end,price_id,provider_customer_id,provider_subscription_id,last_synced_at,last_stripe_event_id"
+        "status,billing_interval,current_period_end,cancel_at_period_end,price_id,provider_customer_id,provider_subscription_id,last_synced_at,last_stripe_event_id,updated_at"
       )
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) return unavailableEntitlement();
-    return deriveEntitlement(data as SubscriptionRow | null, now);
+    if (error) return { entitlement: unavailableEntitlement(), subscriptionUpdatedAt: null };
+    return {
+      entitlement: deriveEntitlement(data as SubscriptionRow | null, now),
+      subscriptionUpdatedAt: data?.updated_at ?? null
+    };
   } catch {
-    return unavailableEntitlement();
+    return { entitlement: unavailableEntitlement(), subscriptionUpdatedAt: null };
   }
 }
 

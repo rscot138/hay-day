@@ -26,7 +26,7 @@ export async function syncEvaluationCadence(
   const activeFieldIds = new Set((fields ?? []).map((field) => field.id));
   const { data, error } = await client
     .from("hay_evaluation_schedules")
-    .select("id,field_id,interval_minutes,last_evaluated_at,enabled,billing_disabled")
+    .select("id,field_id,interval_minutes,last_evaluated_at,enabled,billing_disabled,updated_at")
     .eq("user_id", userId);
   if (error) throw new Error(`Unable to load evaluation schedules: ${error.message}`);
 
@@ -57,13 +57,17 @@ export async function syncEvaluationCadence(
         ? { billing_disabled: update.billingDisabled }
         : {})
     };
-    const { error: updateError } = await client
+    const { data: updated, error: updateError } = await client
       .from("hay_evaluation_schedules")
       .update(changes)
       .eq("id", schedule.id)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .eq("updated_at", schedule.updated_at)
+      .select("id")
+      .maybeSingle();
     if (updateError) {
       throw new Error(`Unable to update evaluation schedule: ${updateError.message}`);
     }
+    if (!updated) throw new Error("Evaluation schedule changed during cadence synchronization.");
   }
 }

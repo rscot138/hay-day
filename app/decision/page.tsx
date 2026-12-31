@@ -69,6 +69,7 @@ type ApiResult = {
 
 const UNITS_KEY = "hay-day-units";
 const INITIAL_LOADING_MIN_MS = 900;
+const FIELD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FieldWorkspace = dynamic(() => import("@/components/FieldWorkspace"), {
   ssr: false
 });
@@ -204,6 +205,9 @@ export default function Home() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setDebugMode(params.has("debug"));
+    if (FIELD_ID_PATTERN.test(params.get("field") ?? "")) {
+      setFieldWorkspaceOpen(true);
+    }
   }, []);
 
   const saveField = useCallback((next: FieldSettings) => {
@@ -340,6 +344,10 @@ export default function Home() {
   useEffect(() => {
     if (!hydrated) return;
     if (selectedSavedFieldId) return;
+    if (FIELD_ID_PATTERN.test(new URLSearchParams(window.location.search).get("field") ?? "")) {
+      finishInitialLoad();
+      return;
+    }
     if (Number.isFinite(field.latitude) && Number.isFinite(field.longitude)) {
       void loadDecision(field);
       return;

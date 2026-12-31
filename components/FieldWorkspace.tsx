@@ -86,6 +86,16 @@ export default function FieldWorkspace({
         setTier(body.entitlement.tier);
         setEntitlementUnavailable(body.entitlement.status === "unavailable");
 
+        const requestedId = new URLSearchParams(window.location.search).get("field");
+        if (requestedId) {
+          const requested = body.fields.find(
+            (field) => field.id === requestedId && !field.isLocked && !field.archivedAt
+          );
+          if (requested) onSelect(requested);
+          else setError("This field is unavailable or locked.");
+          return;
+        }
+
         const guestValue = window.localStorage.getItem(FIELD_STORAGE_KEY);
         if (!guestValue) {
           const selectedId = window.localStorage.getItem(FIELD_SELECTION_KEY);
@@ -253,7 +263,9 @@ export default function FieldWorkspace({
         <div className="mt-4 rounded-xl bg-muted/50 p-4">
           <p className="text-sm">Sign in to save fields to your account.</p>
           <Link
-            href="/login?next=%2Fdecision"
+            href={`/login?next=${encodeURIComponent(
+              `/decision${window.location.search}`
+            )}` as Route}
             className="mt-2 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
           >
             Sign in or create an account
