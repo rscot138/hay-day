@@ -120,6 +120,7 @@ export async function reconcileStripeSubscription(
   if (error) throw new Error(`Unable to persist Stripe subscription: ${error.message}`);
 
   const entitlement = await getHayDaysEntitlement(userId);
+  if (entitlement.status === "unavailable") throw new Error("Unable to verify billing entitlement.");
   await syncEvaluationCadence(userId, entitlement.evaluationIntervalMinutes);
   return { userId, entitlement };
 }

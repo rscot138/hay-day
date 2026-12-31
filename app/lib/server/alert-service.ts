@@ -9,3 +9,19 @@ export function evaluateHayFieldAlerts(request: TrustedAlertEvaluationRequest) {
   });
   return evaluate(request);
 }
+
+export function evaluateScheduledHayFieldAlerts(
+  request: TrustedAlertEvaluationRequest,
+  claim: {
+    scheduleId: string;
+    token: string;
+    subscriptionUpdatedAt: string | null;
+    isPro: boolean;
+    proUntil: string | null;
+  }
+) {
+  const evaluate = createAlertEvaluationEngine({
+    repository: createSupabaseAlertRepository(undefined, undefined, claim)
+  });
+  return evaluate(request);
+}

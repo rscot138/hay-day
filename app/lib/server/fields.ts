@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/app/lib/supabase/server";
 import { getFreeEligibleFieldId, parseFieldSettings } from "@/app/lib/field-management";
 import type { SavedField } from "@/app/lib/field-management";
@@ -47,6 +48,7 @@ export class FieldServiceError extends Error {
 export async function getAuthenticatedUserId() {
   const client = await createSupabaseServerClient();
   const { data, error } = await client.auth.getUser();
+  if (error && isAuthSessionMissingError(error)) return null;
   if (error) throw new FieldServiceError("DATABASE_ERROR", "Unable to verify your account.", 500);
   return data.user?.id ?? null;
 }
@@ -202,6 +204,9 @@ export async function archiveSavedField(userId: string, fieldId: string) {
   }
 
   const entitlement = await getHayDaysEntitlement(userId);
+  if (entitlement.status === "unavailable") {
+    throw new FieldServiceError("ENTITLEMENT_UNAVAILABLE", "Your plan could not be verified.", 503);
+  }
   await syncEvaluationCadence(userId, entitlement.evaluationIntervalMinutes);
 }
 

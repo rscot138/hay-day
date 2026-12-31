@@ -6,6 +6,7 @@ import {
   HayForecastServiceError
 } from "../app/lib/server/hay-forecast";
 import { FieldSettings, WeatherSummary } from "../app/types/hay";
+import { fetchWeather } from "../app/lib/weather";
 
 const field: FieldSettings = {
   name: "Test field",
@@ -41,6 +42,29 @@ const weather: WeatherSummary = {
     dewRisk: false
   }))
 };
+
+test("weather provider rejects incomplete hourly values before normalization", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    latitude: 41.5,
+    longitude: -93.6,
+    timezone: "America/Chicago",
+    hourly: {
+      time: ["2027-06-01T12:00"],
+      precipitation_probability: [null],
+      precipitation: [0],
+      temperature_2m: [72],
+      relative_humidity_2m: [55],
+      wind_speed_10m: [8],
+      cloud_cover: [20]
+    }
+  }), { status: 200 });
+  try {
+    await assert.rejects(() => fetchWeather(41.5001, -93.6001), /incomplete hourly forecast/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("service decision matches the authoritative engine", async () => {
   const service = createHayForecastService(async () => weather);

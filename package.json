@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test tests/auth-redirects.test.ts",
     "test:billing": "tsx --test tests/billing.test.ts",
+    "test:email": "tsx --test tests/notification-email.test.ts tests/notification-delivery-db.test.ts",
     "test:fields": "tsx --test tests/field-management.test.ts",
     "test:forecast": "tsx --test tests/forecast-service.test.ts",
-    "test:alerts": "tsx --test tests/alert-engine.test.ts"
+    "test:alerts": "tsx --test tests/alert-engine.test.ts",
+    "test:scheduling": "tsx --test tests/scheduled-processor.test.ts tests/notification-delivery-db.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
@@ -32,6 +34,7 @@
     "tailwind-merge": "^2.5.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",

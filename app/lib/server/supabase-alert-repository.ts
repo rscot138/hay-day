@@ -38,7 +38,14 @@ export function createSupabaseAlertRepository(
   client: SupabaseClient = getAdminClient(),
   entitlementLookup: (
     userId: string
-  ) => Promise<Pick<HayEntitlementResult, "status">> = getHayDaysEntitlement
+  ) => Promise<Pick<HayEntitlementResult, "status">> = getHayDaysEntitlement,
+  scheduledClaim?: {
+    scheduleId: string;
+    token: string;
+    subscriptionUpdatedAt: string | null;
+    isPro: boolean;
+    proUntil: string | null;
+  }
 ): AlertEvaluationRepository {
   return {
     async getOwnedField(userId, fieldId) {
@@ -147,7 +154,7 @@ export function createSupabaseAlertRepository(
     },
 
     async completeRun(input) {
-      const { data, error } = await client.rpc("hay_complete_alert_evaluation", {
+      const completion = {
         p_run_id: input.runId,
         p_user_id: input.userId,
         p_field_id: input.fieldId,
@@ -158,7 +165,17 @@ export function createSupabaseAlertRepository(
         p_state_snapshot: input.stateSnapshot,
         p_resolve_event_ids: input.resolveEventIds,
         p_active_events: input.activeEvents
-      });
+      };
+      const { data, error } = scheduledClaim
+        ? await client.rpc("hay_complete_scheduled_alert_evaluation", {
+            ...completion,
+            p_schedule_id: scheduledClaim.scheduleId,
+            p_token: scheduledClaim.token,
+            p_subscription_updated_at: scheduledClaim.subscriptionUpdatedAt,
+            p_is_pro: scheduledClaim.isPro,
+            p_pro_until: scheduledClaim.proUntil
+          })
+        : await client.rpc("hay_complete_alert_evaluation", completion);
       if (error) throw new Error(`Unable to persist alert evaluation: ${error.message}`);
       return parseCompletionResult(data);
     }
