@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test tests/auth-redirects.test.ts",
     "test:billing": "tsx --test tests/billing.test.ts",
+    "test:fields": "tsx --test tests/field-management.test.ts",
     "test:forecast": "tsx --test tests/forecast-service.test.ts",
     "test:alerts": "tsx --test tests/alert-engine.test.ts"
   },

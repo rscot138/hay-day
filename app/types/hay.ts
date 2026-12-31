@@ -15,6 +15,7 @@ export type FieldSettings = {
   lastCutTiming: LastCutTiming;
   latitude?: number;
   longitude?: number;
+  timezone?: string;
 };
 
 export type HourlyWeather = {

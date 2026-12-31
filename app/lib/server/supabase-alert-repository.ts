@@ -7,12 +7,13 @@ import {
 } from "@/app/lib/server/alert-types";
 import {
   AlertEvaluationRepository,
-  AlertField,
   AlertPreference,
   CompleteAlertEvaluationInput,
   CompleteAlertEvaluationResult,
   PreviousAlertRun
 } from "@/app/lib/server/alert-persistence";
+import { getHayDaysEntitlement } from "@/app/lib/server/entitlement";
+import type { HayEntitlementResult } from "@/app/lib/billing-entitlement";
 
 let adminClient: SupabaseClient | undefined;
 
@@ -34,18 +35,42 @@ function getAdminClient() {
 }
 
 export function createSupabaseAlertRepository(
-  client: SupabaseClient = getAdminClient()
+  client: SupabaseClient = getAdminClient(),
+  entitlementLookup: (
+    userId: string
+  ) => Promise<Pick<HayEntitlementResult, "status">> = getHayDaysEntitlement
 ): AlertEvaluationRepository {
   return {
     async getOwnedField(userId, fieldId) {
       const { data, error } = await client
         .from("hay_fields")
-        .select("id,name,crop_type,swath_density,conditioning,harvest_method,last_cut_timing,latitude,longitude")
-        .eq("id", fieldId)
+        .select("id,name,crop_type,swath_density,conditioning,harvest_method,last_cut_timing,latitude,longitude,timezone,created_at")
         .eq("user_id", userId)
-        .maybeSingle();
+        .is("archived_at", null)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
       if (error) throw new Error(`Unable to load owned field: ${error.message}`);
-      return data as AlertField | null;
+      const rows = data ?? [];
+      const field = rows.find((row) => row.id === fieldId);
+      if (!field) return null;
+
+      if (rows[0]?.id !== fieldId) {
+        const entitlement = await entitlementLookup(userId);
+        if (entitlement.status !== "pro") return null;
+      }
+
+      return {
+        id: field.id,
+        name: field.name,
+        cropType: field.crop_type,
+        swathDensity: field.swath_density,
+        conditioning: field.conditioning,
+        harvestMethod: field.harvest_method,
+        lastCutTiming: field.last_cut_timing,
+        latitude: field.latitude ?? undefined,
+        longitude: field.longitude ?? undefined,
+        timezone: field.timezone ?? undefined
+      };
     },
 
     async getPreference(userId, fieldId) {

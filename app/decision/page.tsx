@@ -51,6 +51,11 @@ import { formatSavedDays } from "@/app/lib/hay-decision";
 import { presentingPartnerEnabled } from "@/app/lib/presenting-partner";
 import { defaultUnitSystem, formatRain, formatTemperature, UnitSystem } from "@/app/lib/units";
 import HaydayShareCard from "@/components/HaydayShareCard";
+import {
+  FIELD_SELECTION_KEY,
+  FIELD_STORAGE_KEY
+} from "@/app/lib/field-management";
+import type { SavedField } from "@/app/lib/field-management";
 
 type ApiState =
   | { status: "idle" | "locating" | "loading"; error?: undefined }
@@ -62,9 +67,11 @@ type ApiResult = {
   decision: HayDecision;
 };
 
-const STORAGE_KEY = "hay-decision-field-v1";
 const UNITS_KEY = "hay-day-units";
 const INITIAL_LOADING_MIN_MS = 900;
+const FieldWorkspace = dynamic(() => import("@/components/FieldWorkspace"), {
+  ssr: false
+});
 
 const defaultField: FieldSettings = {
   name: "",
@@ -133,6 +140,8 @@ export default function Home() {
   const [result, setResult] = useState<ApiResult | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [fieldWorkspaceOpen, setFieldWorkspaceOpen] = useState(false);
+  const [selectedSavedFieldId, setSelectedSavedFieldId] = useState<string | null>(null);
   const [debugMode, setDebugMode] = useState(false);
   const [unitsPref, setUnitsPref] = useState<UnitSystem | null>(null);
   const [initialLoaderVisible, setInitialLoaderVisible] = useState(true);
@@ -140,6 +149,7 @@ export default function Home() {
   const initialLoadStartedAt = useRef(Date.now());
   const initialLoadFinished = useRef(false);
   const initialLoaderHideTimer = useRef<number | null>(null);
+  const forecastRequestId = useRef(0);
 
   const finishInitialLoad = useCallback(() => {
     if (initialLoadFinished.current) return;
@@ -176,14 +186,14 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(FIELD_STORAGE_KEY);
     const hasVisited = window.localStorage.getItem("hay-day-visited");
     if (stored) {
       try {
         const parsed = JSON.parse(stored) as FieldSettings;
         setField({ ...defaultField, ...parsed });
       } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.removeItem(FIELD_STORAGE_KEY);
       }
     }
     setHydrated(true);
@@ -198,12 +208,18 @@ export default function Home() {
 
   const saveField = useCallback((next: FieldSettings) => {
     setField(next);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(FIELD_STORAGE_KEY, JSON.stringify(next));
     track("field saved", { crop_type: next.cropType, harvest_method: next.harvestMethod, has_name: !!next.name });
   }, []);
 
   const loadDecision = useCallback(async (nextField: FieldSettings) => {
-    if (!Number.isFinite(nextField.latitude) || !Number.isFinite(nextField.longitude)) return;
+    const requestId = ++forecastRequestId.current;
+    if (!Number.isFinite(nextField.latitude) || !Number.isFinite(nextField.longitude)) {
+      setResult(null);
+      setUpdatedAt(null);
+      setState({ status: "idle" });
+      return;
+    }
     setLoadingMessage("Checking weather conditions...");
     setState({ status: "loading" });
     try {
@@ -217,12 +233,14 @@ export default function Home() {
         })
       });
 
+      if (requestId !== forecastRequestId.current) return;
       if (!response.ok) {
         const body = (await response.json()) as { error?: string };
         throw new Error(body.error || "Decision data is unavailable.");
       }
 
       const data = (await response.json()) as ApiResult;
+      if (requestId !== forecastRequestId.current) return;
       setLoadingMessage("Calculating your hay window...");
       setResult(data);
       setUpdatedAt(new Date());
@@ -235,6 +253,7 @@ export default function Home() {
         crop_type: nextField.cropType
       });
     } catch (error) {
+      if (requestId !== forecastRequestId.current) return;
       setState({
         status: "error",
         error:
@@ -245,6 +264,33 @@ export default function Home() {
       finishInitialLoad();
     }
   }, [finishInitialLoad]);
+
+  const selectSavedField = useCallback((savedField: SavedField | null) => {
+    setSelectedSavedFieldId(savedField?.id ?? null);
+    if (!savedField) {
+      window.localStorage.removeItem(FIELD_SELECTION_KEY);
+      return;
+    }
+    const nextField: FieldSettings = {
+      name: savedField.name,
+      cropType: savedField.cropType,
+      swathDensity: savedField.swathDensity,
+      conditioning: savedField.conditioning,
+      harvestMethod: savedField.harvestMethod,
+      lastCutTiming: savedField.lastCutTiming,
+      ...(savedField.latitude !== undefined ? { latitude: savedField.latitude } : {}),
+      ...(savedField.longitude !== undefined ? { longitude: savedField.longitude } : {}),
+      ...(savedField.timezone ? { timezone: savedField.timezone } : {})
+    };
+    setField(nextField);
+    window.localStorage.setItem(FIELD_SELECTION_KEY, savedField.id);
+    void loadDecision(nextField);
+  }, [loadDecision]);
+
+  const selectSavedFieldForEdit = useCallback((savedField: SavedField) => {
+    setSelectedSavedFieldId(savedField.id);
+    window.localStorage.setItem(FIELD_SELECTION_KEY, savedField.id);
+  }, []);
 
   const locateField = useCallback(() => {
     if (!navigator.geolocation) {
@@ -293,13 +339,14 @@ export default function Home() {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (selectedSavedFieldId) return;
     if (Number.isFinite(field.latitude) && Number.isFinite(field.longitude)) {
       void loadDecision(field);
       return;
     }
     locateField();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, field.latitude, field.longitude]);
+  }, [hydrated, field.latitude, field.longitude, selectedSavedFieldId]);
 
   const updatedLabel = useMemo(() => {
     if (!updatedAt) return "Not updated yet";
@@ -349,6 +396,16 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setFieldWorkspaceOpen((open) => !open)}
+              className="rounded-lg border-border/70 bg-card shadow-card"
+            >
+              <MapPinned className="h-4 w-4" />
+              <span className="hidden sm:inline">Fields</span>
+            </Button>
             <span className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-card sm:flex">
               <Clock className="h-3.5 w-3.5" /> {updatedLabel}
             </span>
@@ -452,6 +509,15 @@ export default function Home() {
             )}
           </div>
         </nav>
+        {fieldWorkspaceOpen ? (
+          <FieldWorkspace
+            currentField={field}
+            selectedFieldId={selectedSavedFieldId}
+            onSelect={selectSavedField}
+            onSelectExistingForEdit={selectSavedFieldForEdit}
+            onClose={() => setFieldWorkspaceOpen(false)}
+          />
+        ) : null}
         </>
         )}
 
