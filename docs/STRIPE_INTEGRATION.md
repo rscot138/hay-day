@@ -271,9 +271,11 @@ migration list showed all three versions present.
 | `npm run lint` | Failed: 12 errors and 15 warnings remain outside the billing files |
 | P05, P08, and permission-correction migration application | Passed on the approved production project; migration history verified |
 | PostgreSQL constraints, indexes, triggers, RLS policies, and function grants | Verified read-only after migration; trigger-only function grants corrected and rechecked |
-| Monthly test-mode Checkout | User reports completing the monthly flow locally; local `/api/billing/checkout` returned 200, but the account remained Free/Incomplete |
-| Production webhook ledger / subscription / schedule state | Read-only check found no ledger events in the last 24 hours, one `incomplete` subscription without sync/interval data, and no evaluation schedules |
-| Supabase webhook transaction, retry, and schedule persistence | Not validated; no matching event reached the inspected production ledger |
+| Initial local Checkout attempt | User reports a monthly test-mode attempt; local `/api/billing/checkout` returned 200, but the account remained Free/Incomplete |
+| Production monthly webhook flow | On the later production test, read-only checks found one each of `invoice.paid`, `checkout.session.completed`, and `customer.subscription.created`, all `processed` |
+| Production subscription state | One active monthly row has current sync/event/period fields consistent with Pro entitlement; one earlier `incomplete` row remains |
+| Evaluation schedule state | No schedule rows existed, so cadence persistence was not exercised |
+| Supabase webhook transaction, retry, and schedule transition behavior | Not validated |
 | Customer Portal, payment update, cancellation, failure/recovery, expiration, duplicate/out-of-order replay | Not run |
 
 The user explicitly authorized the production migration after superseding the
@@ -282,11 +284,17 @@ migrations did not update existing subscription, evaluation, or notification
 history rows. The user reports that Stripe test settings are now configured.
 The supplied `POST /api/billing/checkout 200` log confirms Checkout session
 creation only; it is not evidence of webhook delivery or active entitlement.
-The local app was using production Supabase while the Stripe webhook endpoint
-was configured for the production URL. A single incomplete production
-subscription row remains; it may be from the local attempt, but its owner was
-not inspected and the row was left untouched. These results do not confirm a
-completed subscription lifecycle.
+That initial local run used production Supabase while its Stripe webhook
+endpoint targeted the production URL, and the account stayed Free/Incomplete.
+The user later reports deploying the webhook code and successfully testing a
+monthly plan in Stripe test mode. At 2026-12-30 22:21 UTC, read-only production
+checks confirmed the three processed events above and one active monthly
+subscription row with the required sync, future period, Price, customer,
+subscription, and event fields. This is consistent with Pro entitlement.
+Stripe `livemode` is not stored in the ledger, so test-mode provenance remains
+user-reported rather than independently verified. The earlier `incomplete`
+row remains; its owner was not inspected and it was left untouched. No
+evaluation schedules existed to verify cadence updates.
 
 ### Open acceptance items and remediation
 
@@ -318,6 +326,9 @@ completed subscription lifecycle.
   retained history and the built client bundle in the approved test
   environment before acceptance.
 
-Manual configuration still required: the approved non-production project and
-test user, Stripe test products/prices and credentials, webhook endpoint, and
-Customer Portal settings. Live payments remain out of scope.
+The user reports that Stripe test variables, product/pricing, and webhook
+configuration are set; their values were not inspected. Manual setup still
+needed for remaining non-production validation: a dedicated test Supabase
+project/user, local Stripe CLI forwarding or a non-production webhook URL,
+annual test Price verification, and Customer Portal configuration. Live
+payments remain out of scope.
