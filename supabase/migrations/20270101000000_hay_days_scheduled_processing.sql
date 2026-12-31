@@ -128,6 +128,9 @@ declare
   v_version timestamptz;
   v_result jsonb;
 begin
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_user_id::text, 0)
+  );
   select * into v_schedule from public.hay_evaluation_schedules
   where id = p_schedule_id and user_id = p_user_id and field_id = p_field_id
   for update;
@@ -149,7 +152,8 @@ begin
   ) then raise exception 'SCHEDULE_FIELD_INELIGIBLE'; end if;
 
   select s.updated_at into v_version
-  from public.hay_subscriptions s where s.user_id = p_user_id;
+  from public.hay_subscriptions s where s.user_id = p_user_id
+  for share;
   if v_version is distinct from p_subscription_updated_at then
     raise exception 'SCHEDULE_ENTITLEMENT_CHANGED';
   end if;

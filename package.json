@@ -13,7 +13,8 @@
     "test:email": "tsx --test tests/notification-email.test.ts tests/notification-delivery-db.test.ts",
     "test:fields": "tsx --test tests/field-management.test.ts",
     "test:forecast": "tsx --test tests/forecast-service.test.ts",
-    "test:alerts": "tsx --test tests/alert-engine.test.ts"
+    "test:alerts": "tsx --test tests/alert-engine.test.ts",
+    "test:scheduling": "tsx --test tests/scheduled-processor.test.ts tests/notification-delivery-db.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",

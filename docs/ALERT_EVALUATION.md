@@ -122,16 +122,12 @@ rolls back the run completion and all associated event/history changes.
 
 ## P07 invocation
 
-Future Node scheduler/server code should import and call:
-
-```ts
-await evaluateHayFieldAlerts({ userId, fieldId });
-```
-
-P07 remains responsible for due-schedule selection and cadence. It must supply
-an authenticated/verified user ID from trusted server context. P05 does not
-create a cron route or service endpoint and does not change subscription
-entitlement behavior.
+P07 uses the scheduled alert-service entry point, which calls the same engine
+but fences transactional completion with its durable schedule claim and
+entitlement snapshot. It is responsible for due selection and cadence; P05
+does not deliver email or manage cron. See
+[SCHEDULED_PROCESSING.md](./SCHEDULED_PROCESSING.md) for deployment and
+operational details.
 
 The saved-field integration limits Free accounts to the oldest active field
 for evaluation eligibility. Additional active fields are locked and their

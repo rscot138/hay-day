@@ -14,7 +14,7 @@ async function database() {
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, is_anonymous boolean not null default false);
     create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
   `);
   const migrations = (await readdir("supabase/migrations")).filter((name) => name.endsWith(".sql")).sort();
@@ -124,6 +124,124 @@ test("retry limit and lease recovery never retry an ambiguous submission", async
       "select status, attempts from public.hay_notification_deliveries where status='permanently_failed'"
     );
     assert.deepEqual(terminal.rows[0], { status: "permanently_failed", attempts: 4 });
+  } finally {
+    await db.close();
+  }
+});
+
+test("scheduled claims recover leases and atomically fence P05 completion", async () => {
+  const db = await database();
+  try {
+    const guest = randomUUID();
+    const guestField = randomUUID();
+    await db.query("insert into auth.users(id,is_anonymous) values ($1,true)", [guest]);
+    await db.query("insert into public.hay_fields(id,user_id,name) values ($1,$2,'Guest')", [guestField, guest]);
+    await db.query(
+      "insert into public.hay_alert_preferences(user_id,field_id,enabled) values ($1,$2,true)",
+      [guest, guestField]
+    );
+    const prepared = await db.query<{ count: number }>("select public.hay_prepare_evaluation_schedules(100) as count");
+    assert.equal(prepared.rows[0].count, 1);
+    type Schedule = { id: string; claim_token: string; interval_minutes: number };
+    const [first, second] = await Promise.all([
+      db.query<Schedule>("select * from public.hay_claim_due_evaluation()"),
+      db.query<Schedule>("select * from public.hay_claim_due_evaluation()")
+    ]);
+    assert.equal(first.rows.length + second.rows.length, 1);
+    const old = first.rows[0] ?? second.rows[0];
+    assert.equal(old.interval_minutes, 1440);
+    await db.query("update public.hay_evaluation_schedules set claim_expires_at=now()-interval '1 second' where id=$1", [old.id]);
+    const replacement = (await db.query<Schedule>("select * from public.hay_claim_due_evaluation()")).rows[0];
+    assert.ok(replacement);
+    assert.notEqual(replacement.claim_token, old.claim_token);
+    await assert.rejects(() => db.query(
+      "select public.hay_finish_scheduled_evaluation($1,$2,'failed',null,null)",
+      [old.id, old.claim_token]
+    ), /SCHEDULE_CLAIM_UNAVAILABLE/);
+
+    const run = (await db.query<{ id: string }>(
+      "insert into public.hay_alert_evaluation_runs(user_id,field_id) values ($1,$2) returning id",
+      [userId, fieldId]
+    )).rows[0].id;
+    const event = JSON.stringify([{
+      alertType: "favorable_window_developing", eventIdentifier: randomUUID(), conditions: {}, notify: true
+    }]);
+    const complete = (token: string) => db.query<{ result: { notificationCount: number } }>(
+      `select public.hay_complete_scheduled_alert_evaluation(
+        $1,$2,null,false,null,$3,$4,$5,now(),'fixture','{}','{}',null,'{}'::uuid[],$6::jsonb
+      ) as result`,
+      [old.id, token, run, userId, fieldId, event]
+    );
+    await assert.rejects(() => complete(old.claim_token), /SCHEDULE_CLAIM_UNAVAILABLE/);
+    const result = await complete(replacement.claim_token);
+    assert.equal(result.rows[0].result.notificationCount, 1);
+    const saved = await db.query<{ status: string; scheduled: boolean; notifications: number }>(
+      `select s.last_processing_status as status,
+        s.next_evaluation_at >= now()+interval '23 hours 59 minutes' as scheduled,
+        (select count(*)::integer from public.hay_alert_history where user_id=$1) as notifications
+       from public.hay_evaluation_schedules s where s.id=$2`, [userId, old.id]
+    );
+    assert.deepEqual(saved.rows[0], { status: "completed", scheduled: true, notifications: 1 });
+    await assert.rejects(() => complete(replacement.claim_token), /SCHEDULE_CLAIM_UNAVAILABLE/);
+    const excess = randomUUID();
+    await db.query("insert into public.hay_fields(id,user_id,name,created_at) values ($1,$2,'Excess',now()+interval '1 second')", [excess, userId]);
+    await db.query("insert into public.hay_evaluation_schedules(user_id,field_id,enabled,interval_minutes,next_evaluation_at) values ($1,$2,false,1440,now())", [userId, excess]);
+    assert.equal((await db.query("select * from public.hay_claim_due_evaluation()")).rows.length, 0);
+    await db.query("update public.hay_evaluation_schedules set enabled=true where field_id=$1", [excess]);
+    const excessClaim = (await db.query<Schedule>("select * from public.hay_claim_due_evaluation()")).rows[0];
+    const excessRun = (await db.query<{ id: string }>(
+      "insert into public.hay_alert_evaluation_runs(user_id,field_id) values ($1,$2) returning id", [userId, excess]
+    )).rows[0].id;
+    await assert.rejects(() => db.query(
+      `select public.hay_complete_scheduled_alert_evaluation(
+        $1,$2,null,false,null,$3,$4,$5,now(),'fixture','{}','{}',null,'{}'::uuid[],'[]'
+      )`, [excessClaim.id, excessClaim.claim_token, excessRun, userId, excess]
+    ), /SCHEDULE_FIELD_INELIGIBLE/);
+    const privileges = await db.query<{ anon: boolean; service: boolean }>(
+      "select has_function_privilege('anon','public.hay_claim_due_evaluation()','execute') as anon, has_function_privilege('service_role','public.hay_claim_due_evaluation()','execute') as service"
+    );
+    assert.deepEqual(privileges.rows[0], { anon: false, service: true });
+  } finally {
+    await db.close();
+  }
+});
+
+test("scheduled completion rejects changed entitlement and locked or archived fields", async () => {
+  const db = await database();
+  try {
+    await db.query("insert into public.hay_subscriptions(user_id,status,current_period_end,last_synced_at) values ($1,'active',now()+interval '1 day',now())", [userId]);
+    await db.query("select public.hay_prepare_evaluation_schedules(100)");
+    await db.query("update public.hay_evaluation_schedules set interval_minutes=360 where user_id=$1", [userId]);
+    const claim = (await db.query<{ id: string; claim_token: string }>("select * from public.hay_claim_due_evaluation()")).rows[0];
+    const version = (await db.query<{ updated_at: string }>("select updated_at from public.hay_subscriptions where user_id=$1", [userId])).rows[0].updated_at;
+    const run = (await db.query<{ id: string }>("insert into public.hay_alert_evaluation_runs(user_id,field_id) values ($1,$2) returning id", [userId, fieldId])).rows[0].id;
+    const complete = (snapshot: string) => db.query(
+      `select public.hay_complete_scheduled_alert_evaluation($1,$2,$3,true,now()+interval '1 day',$4,$5,$6,now(),'fixture','{}','{}',null,'{}'::uuid[],'[]')`,
+      [claim.id, claim.claim_token, snapshot, run, userId, fieldId]
+    );
+    await assert.rejects(() => complete("2000-01-01T00:00:00Z"), /SCHEDULE_ENTITLEMENT_CHANGED/);
+    await db.query("update public.hay_evaluation_schedules set billing_disabled=true,enabled=false where id=$1", [claim.id]);
+    await assert.rejects(() => complete(version), /SCHEDULE_CLAIM_UNAVAILABLE/);
+    await db.query("update public.hay_evaluation_schedules set billing_disabled=false,enabled=true where id=$1", [claim.id]);
+    await db.query("update public.hay_fields set archived_at=now() where id=$1", [fieldId]);
+    await assert.rejects(() => complete(version), /SCHEDULE_FIELD_INELIGIBLE/);
+    const history = await db.query<{ count: number }>("select count(*)::integer as count from public.hay_alert_history");
+    assert.equal(history.rows[0].count, 0);
+    await db.query("update public.hay_fields set archived_at=null where id=$1", [fieldId]);
+    await complete(version);
+    const cadence = await db.query<{ scheduled: boolean }>(
+      "select next_evaluation_at >= now()+interval '5 hours 59 minutes' as scheduled from public.hay_evaluation_schedules where id=$1",
+      [claim.id]
+    );
+    assert.equal(cadence.rows[0].scheduled, true);
+    await db.query("update public.hay_evaluation_schedules set next_evaluation_at=now()-interval '1 second' where id=$1", [claim.id]);
+    const retry = (await db.query<{ id: string; claim_token: string }>("select * from public.hay_claim_due_evaluation()")).rows[0];
+    await db.query("select public.hay_finish_scheduled_evaluation($1,$2,'failed','FORECAST_FAILED',null)", [retry.id, retry.claim_token]);
+    const failed = await db.query<{ status: string; retry_due: boolean }>(
+      "select last_processing_status as status, next_evaluation_at >= now()+interval '5 hours 59 minutes' as retry_due from public.hay_evaluation_schedules where id=$1",
+      [claim.id]
+    );
+    assert.deepEqual(failed.rows[0], { status: "failed", retry_due: true });
   } finally {
     await db.close();
   }

@@ -21,12 +21,12 @@ P05 so additional channels can have their own delivery state.
    delivery table has RLS enabled, and its three worker RPCs are executable by
    `service_role`, not `anon` or `authenticated`. Application code has not
    been deployed.
-4. Configure trusted scheduling infrastructure to periodically make a `POST`
-   request to `/api/internal/email-deliveries` with the header
-   `Authorization: Bearer <EMAIL_DELIVERY_WORKER_SECRET>`. Protect the
-   scheduler secret and do not expose this endpoint to browser code. No
-   scheduler is provisioned automatically. Each invocation processes at most
-   20 notifications.
+4. P07 configures one six-hour Vercel Cron invocation that also attempts up to
+   five email deliveries. See [SCHEDULED_PROCESSING.md](./SCHEDULED_PROCESSING.md)
+   for migration and deployment prerequisites. Alternatively, trusted
+   infrastructure may `POST` to `/api/internal/email-deliveries` with
+   `Authorization: Bearer <EMAIL_DELIVERY_WORKER_SECRET>`; that endpoint
+   processes at most 20 notifications per invocation.
 5. Test both alert types with approved test recipients before enabling routine
    delivery. Resend acceptance is not proof of inbox delivery.
 
@@ -80,5 +80,5 @@ than the global queue claim, to avoid touching other production notifications.
 Resend/provider and authentication audit logs may remain. The recipient
 confirmed that both messages arrived and rendered correctly, including on
 mobile. Provider failure and multi-connection production concurrency remain
-unverified against the live services. No scheduled worker or P06 application
-deployment has occurred.
+unverified against the live services. The P07 scheduled worker and P06
+application code have not been deployed as part of this implementation.
