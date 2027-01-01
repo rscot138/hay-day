@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useCallback, useEffect, useState } from "react";
-import { Archive, Check, Loader2, Save, X } from "lucide-react";
+import { Archive, Check, Info, Loader2, Save, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   FIELD_IMPORT_KEY,
@@ -19,7 +19,7 @@ type Props = {
   selectedFieldId: string | null;
   onSelect: (field: SavedField | null) => void;
   onSelectExistingForEdit: (field: SavedField) => void;
-  onClose: () => void;
+  onEditSelectedField: () => void;
 };
 
 type FieldsResponse = {
@@ -36,7 +36,7 @@ export default function FieldWorkspace({
   selectedFieldId,
   onSelect,
   onSelectExistingForEdit,
-  onClose
+  onEditSelectedField
 }: Props) {
   const [fields, setFields] = useState<SavedField[]>([]);
   const [tier, setTier] = useState<"pro" | "free">("free");
@@ -46,6 +46,8 @@ export default function FieldWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const activeFields = fields.filter((field) => !field.archivedAt);
+  const archivedFields = fields.filter((field) => field.archivedAt);
 
   const refreshFields = useCallback(async () => {
     const response = await fetch("/api/fields", { cache: "no-store" });
@@ -186,21 +188,17 @@ export default function FieldWorkspace({
     setError("");
     setNotice("");
     try {
-      const selected = fields.find((field) => field.id === selectedFieldId);
-      const response = await fetch(
-        selected ? `/api/fields/${selected.id}` : "/api/fields",
-        {
-          method: selected ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ field: currentField })
-        }
-      );
+      const response = await fetch("/api/fields", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ field: currentField })
+      });
       const body = (await response.json()) as { field?: SavedField; error?: string };
       if (!response.ok || !body.field) {
         throw new Error(body.error || "Unable to save this field.");
       }
       onSelect(body.field);
-      setNotice(selected ? "Field settings updated." : "Field saved to your account.");
+      setNotice("Field saved to your account.");
       await refreshFields();
     } catch (saveError) {
       setError(
@@ -234,12 +232,60 @@ export default function FieldWorkspace({
     }
   }
 
+  function renderField(field: SavedField) {
+    return (
+      <div
+        key={field.id}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 p-3"
+      >
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{field.name || "Unnamed field"}</p>
+          <p className="text-xs text-muted-foreground">
+            {field.archivedAt
+              ? "Archived"
+              : field.isLocked
+                ? "Locked on Free"
+                : field.alertsEligible
+                  ? "Available for forecasts and alerts"
+                  : "Available for forecasts"}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {!field.archivedAt ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={field.id === selectedFieldId ? "default" : "outline"}
+              disabled={field.isLocked || saving}
+              onClick={() => onSelect(field)}
+            >
+              {field.id === selectedFieldId ? <Check className="h-4 w-4" /> : null}
+              {field.isLocked ? "Pro" : "Use"}
+            </Button>
+          ) : null}
+          {!field.archivedAt ? (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              disabled={saving}
+              aria-label={`Archive ${field.name || "field"}`}
+              onClick={() => void archiveField(field)}
+            >
+              <Archive className="h-4 w-4" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <section
       aria-labelledby="field-workspace-title"
       className="rounded-2xl border border-border/70 bg-card p-4 shadow-card sm:p-5"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div>
         <div>
           <h2 id="field-workspace-title" className="text-lg font-bold">
             Saved fields
@@ -250,9 +296,6 @@ export default function FieldWorkspace({
               : "Free includes one active field. Additional fields are kept read-only until Pro."}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close saved fields">
-          <X className="h-4 w-4" />
-        </Button>
       </div>
 
       {loading ? (
@@ -273,7 +316,17 @@ export default function FieldWorkspace({
         </div>
       ) : (
         <>
-          {error ? <p className="mt-4 text-sm text-destructive" role="alert">{error}</p> : null}
+          {error === "Free includes one active field. Archive a field or upgrade to save another." ? (
+            <div
+              className="mt-4 inline-flex max-w-full items-start gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+              role="alert"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          ) : error ? (
+            <p className="mt-4 text-sm text-destructive" role="alert">{error}</p>
+          ) : null}
           {entitlementUnavailable ? (
             <p className="mt-4 text-sm text-destructive" role="alert">
               Subscription status could not be verified. Pro fields are locked and new fields cannot be saved until it is available.
@@ -281,59 +334,30 @@ export default function FieldWorkspace({
           ) : null}
           {notice ? <p className="mt-4 text-sm text-primary" role="status">{notice}</p> : null}
 
-          <div className="mt-4 space-y-2">
-            {fields.length === 0 ? (
+          {fields.length === 0 ? (
+            <div className="mt-4">
               <p className="rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
                 No saved account fields yet.
               </p>
-            ) : fields.map((field) => (
-              <div
-                key={field.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{field.name || "Unnamed field"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {field.archivedAt
-                      ? "Archived"
-                      : field.isLocked
-                        ? "Locked on Free"
-                        : field.alertsEligible
-                          ? "Available for forecasts and alerts"
-                          : "Available for forecasts"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {!field.archivedAt ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={field.id === selectedFieldId ? "default" : "outline"}
-                      disabled={field.isLocked || saving}
-                      onClick={() => onSelect(field)}
-                    >
-                      {field.id === selectedFieldId ? <Check className="h-4 w-4" /> : null}
-                      {field.isLocked ? "Pro" : "Use"}
-                    </Button>
-                  ) : null}
-                  {!field.archivedAt ? (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      disabled={saving}
-                      aria-label={`Archive ${field.name || "field"}`}
-                      onClick={() => void archiveField(field)}
-                    >
-                      <Archive className="h-4 w-4" />
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {activeFields.length > 0 ? (
+                <section aria-labelledby="active-fields-heading" className="space-y-2">
+                  <h3 id="active-fields-heading" className="text-sm font-bold">Active fields</h3>
+                  {activeFields.map(renderField)}
+                </section>
+              ) : null}
+              {archivedFields.length > 0 ? (
+                <section aria-labelledby="archived-fields-heading" className="space-y-2">
+                  <h3 id="archived-fields-heading" className="text-sm font-bold">Archived fields</h3>
+                  {archivedFields.map(renderField)}
+                </section>
+              ) : null}
+            </div>
+          )}
 
-          {fields.some((field) => field.isLocked) ? (
+          {activeFields.some((field) => field.isLocked) ? (
             <Link
               href="/account"
               className="mt-3 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
@@ -343,14 +367,21 @@ export default function FieldWorkspace({
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              onClick={() => void saveCurrentField()}
-              disabled={saving || (entitlementUnavailable && !selectedFieldId)}
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {selectedFieldId ? "Save changes to selected field" : "Save current field"}
-            </Button>
+            {selectedFieldId ? (
+              <Button type="button" variant="outline" onClick={onEditSelectedField}>
+                <Settings className="h-4 w-4" />
+                Update field settings
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void saveCurrentField()}
+                disabled={saving || entitlementUnavailable}
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Save current field
+              </Button>
+            )}
             {tier === "pro" ? (
               <Link
                 href={"/account/fields/overview" as Route}

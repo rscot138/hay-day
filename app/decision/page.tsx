@@ -24,7 +24,9 @@ import {
   Moon,
   X,
   RefreshCw,
+  UserRound,
   Settings,
+  Save,
   Share2,
   Shield,
   Sun,
@@ -141,7 +143,7 @@ export default function Home() {
   const [result, setResult] = useState<ApiResult | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [fieldWorkspaceOpen, setFieldWorkspaceOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [selectedSavedFieldId, setSelectedSavedFieldId] = useState<string | null>(null);
   const [debugMode, setDebugMode] = useState(false);
   const [unitsPref, setUnitsPref] = useState<UnitSystem | null>(null);
@@ -151,6 +153,7 @@ export default function Home() {
   const initialLoadFinished = useRef(false);
   const initialLoaderHideTimer = useRef<number | null>(null);
   const forecastRequestId = useRef(0);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const finishInitialLoad = useCallback(() => {
     if (initialLoadFinished.current) return;
@@ -206,7 +209,7 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     setDebugMode(params.has("debug"));
     if (FIELD_ID_PATTERN.test(params.get("field") ?? "")) {
-      setFieldWorkspaceOpen(true);
+      setAccountMenuOpen(true);
     }
   }, []);
 
@@ -296,6 +299,22 @@ export default function Home() {
     window.localStorage.setItem(FIELD_SELECTION_KEY, savedField.id);
   }, []);
 
+  const saveSelectedSavedField = useCallback(async (nextField: FieldSettings) => {
+    if (!selectedSavedFieldId) {
+      throw new Error("Select a saved field before updating its settings.");
+    }
+    const response = await fetch(`/api/fields/${selectedSavedFieldId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ field: nextField })
+    });
+    const body = (await response.json()) as { field?: SavedField; error?: string };
+    if (!response.ok || !body.field) {
+      throw new Error(body.error || "Unable to update this saved field.");
+    }
+    selectSavedField(body.field);
+  }, [selectedSavedFieldId, selectSavedField]);
+
   const locateField = useCallback(() => {
     if (!navigator.geolocation) {
       setState({
@@ -340,6 +359,24 @@ export default function Home() {
     document.addEventListener("click", handleClick);
     return () => document.removeEventListener("click", handleClick);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleClick = (event: MouseEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("click", handleClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("click", handleClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -403,55 +440,88 @@ export default function Home() {
                   </h1>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setFieldWorkspaceOpen((open) => !open)}
-              className="rounded-lg border-border/70 bg-card shadow-card"
-            >
-              <MapPinned className="h-4 w-4" />
-              <span className="hidden sm:inline">Fields</span>
-            </Button>
-            <span className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-card sm:flex">
-              <Clock className="h-3.5 w-3.5" /> {updatedLabel}
-            </span>
-            <div
-              className="flex items-center rounded-lg border border-border/70 bg-card p-0.5 shadow-card"
-              title="Units"
-            >
-              {(["imperial", "metric"] as const).map((unit) => (
-                <button
-                  key={unit}
-                  type="button"
-                  onClick={() => setUnits(unit)}
-                  aria-pressed={effectiveUnits === unit}
-                  className={cn(
-                    "rounded-md px-2 py-1 text-xs font-bold transition-colors",
-                    effectiveUnits === unit
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {unit === "imperial" ? "\u00b0F" : "\u00b0C"}
-                </button>
-              ))}
-            </div>
+          <div className="relative shrink-0" ref={accountMenuRef}>
             <Button
               type="button"
               variant="outline"
               size="icon"
-              onClick={() =>
-                Number.isFinite(field.latitude) && Number.isFinite(field.longitude)
-                  ? loadDecision(field)
-                  : locateField()
-              }
-              aria-label="Refresh decision"
+              onClick={() => setAccountMenuOpen((open) => !open)}
+              aria-label="Account and forecast settings"
+              aria-expanded={accountMenuOpen}
+              aria-controls="account-settings-panel"
               className="rounded-lg border-border/70 bg-card shadow-card"
             >
-              <RefreshCw className={cn("h-4 w-4", state.status === "loading" && "animate-spin")} />
+              <UserRound className="h-5 w-5" />
             </Button>
+            {accountMenuOpen ? (
+              <section
+                id="account-settings-panel"
+                aria-label="Account and forecast settings"
+                className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-6rem)] w-[min(92vw,34rem)] overflow-y-auto rounded-2xl border border-border/70 bg-background p-3 shadow-xl sm:p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Link
+                    href="/account"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/70 bg-card px-3 text-sm font-semibold shadow-card transition-colors hover:bg-muted"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Manage account
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" /> {updatedLabel}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card px-3 py-2">
+                  <span className="text-sm font-semibold">Temperature units</span>
+                  <div className="flex items-center rounded-lg border border-border/70 p-0.5" role="group" aria-label="Temperature units">
+                    {(["imperial", "metric"] as const).map((unit) => (
+                      <button
+                        key={unit}
+                        type="button"
+                        onClick={() => setUnits(unit)}
+                        aria-pressed={effectiveUnits === unit}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-xs font-bold transition-colors",
+                          effectiveUnits === unit
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {unit === "imperial" ? "\u00b0F" : "\u00b0C"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    Number.isFinite(field.latitude) && Number.isFinite(field.longitude)
+                      ? loadDecision(field)
+                      : locateField()
+                  }
+                  disabled={state.status === "loading" || state.status === "locating"}
+                >
+                  <RefreshCw className={cn("h-4 w-4", state.status === "loading" && "animate-spin")} />
+                  {state.status === "loading" || state.status === "locating" ? "Refreshing..." : "Refresh forecast"}
+                </Button>
+                <div className="mt-3">
+                  <FieldWorkspace
+                    currentField={field}
+                    selectedFieldId={selectedSavedFieldId}
+                    onSelect={selectSavedField}
+                    onSelectExistingForEdit={selectSavedFieldForEdit}
+                    onEditSelectedField={() => {
+                      setActiveTab("Field");
+                      setAccountMenuOpen(false);
+                    }}
+                  />
+                </div>
+              </section>
+            ) : null}
           </div>
         </header>
 
@@ -517,15 +587,6 @@ export default function Home() {
             )}
           </div>
         </nav>
-        {fieldWorkspaceOpen ? (
-          <FieldWorkspace
-            currentField={field}
-            selectedFieldId={selectedSavedFieldId}
-            onSelect={selectSavedField}
-            onSelectExistingForEdit={selectSavedFieldForEdit}
-            onClose={() => setFieldWorkspaceOpen(false)}
-          />
-        ) : null}
         </>
         )}
 
@@ -577,6 +638,8 @@ export default function Home() {
             {activeTab === "Field" ? (
               <FieldSetup
                 field={field}
+                selectedSavedFieldId={selectedSavedFieldId}
+                onSaveToAccount={saveSelectedSavedField}
                 onSave={(next) => {
                   saveField(next);
                   if (next.latitude && next.longitude) void loadDecision(next);
@@ -677,9 +740,6 @@ function HomeScreen({ field, decision, onFieldChange }: { field: FieldSettings; 
   const showUpcomingWindow = !hasCurrentWindow && decision.bestWindow.exists;
   const [saveName, setSaveName] = useState(field.name);
   const fieldNeedsName = !field.name;
-  const [proEmail, setProEmail] = useState("");
-  const [proName, setProName] = useState("");
-  const [proSubmitted, setProSubmitted] = useState(false);
   const [phrase, setPhrase] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -940,43 +1000,28 @@ function HomeScreen({ field, decision, onFieldChange }: { field: FieldSettings; 
 
         <Card className="border-secondary/30 bg-secondary/5">
           <CardContent className="p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-secondary/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                Pro features coming soon
-              </span>
-            </div>
+            <span className="rounded-full bg-secondary/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+              Free account
+            </span>
+            <h2 className="mt-3 text-lg font-bold tracking-tight">
+              Keep your fields close
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Create an account to save field settings, switch between saved locations, and manage active and archived fields. Free accounts include one active field; Pro unlocks multiple fields.
+            </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <ProFeature label="Confidence score" description="Deeper scoring breakdown with per-factor confidence ratings." />
-              <ProFeature label="Exact timing" description="Minute-level cut, rake, and bale timing instead of hourly windows." />
-              <ProFeature label="Multiple fields" description="Save and switch between fields without re-entering setup each time." />
-              <ProFeature label="Alerts" description="Get notified when conditions are right, or about to turn." />
+              <AccountBenefit label="Save field settings" description="Keep your field location and hay setup with your account." />
+              <AccountBenefit label="Compare multiple fields" description="Pro accounts can switch between saved fields and review their forecasts side by side." />
+              <AccountBenefit label="Manage your field list" description="See active and archived fields together from the account menu." />
             </div>
-            {proSubmitted ? (
-              <p className="mt-4 text-sm font-semibold text-primary">Thanks, we&apos;ll be in touch.</p>
-            ) : (
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1 grid gap-2 sm:grid-cols-2">
-                  <Input placeholder="Name (optional)" value={proName} onChange={(e) => setProName(e.target.value)} />
-                  <Input placeholder="Email" type="email" value={proEmail} onChange={(e) => setProEmail(e.target.value)} />
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!proEmail}
-                  onClick={() => {
-                    if (!proEmail) return;
-                    const subject = encodeURIComponent("HayDay Pro Early Access");
-                    const body = encodeURIComponent(
-                      `Yes! I'd love to get early access to Pro features of HayDay! Keep me in the loop!\n\nName: ${proName}\nEmail: ${proEmail}`
-                    );
-                    window.location.href = `mailto:hello@homesteadcommerce.com?subject=${subject}&body=${body}`;
-                    setProSubmitted(true);
-                  }}
-                >
-                  Want early access to Pro?
-                </Button>
-              </div>
-            )}
+            <div className="mt-4">
+              <Button asChild variant="secondary">
+                <Link href="/login?next=%2Fdecision">
+                  Sign in or create a free account
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1574,10 +1619,14 @@ function KV({ label, value, highlight }: { label: string; value: string; highlig
 
 function FieldSetup({
   field,
+  selectedSavedFieldId,
+  onSaveToAccount,
   onSave,
   onLocate
 }: {
   field: FieldSettings;
+  selectedSavedFieldId: string | null;
+  onSaveToAccount: (field: FieldSettings) => Promise<void>;
   onSave: (field: FieldSettings) => void;
   onLocate: () => void;
 }) {
@@ -1585,6 +1634,9 @@ function FieldSetup({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [savedRecently, setSavedRecently] = useState(false);
+  const [savingToAccount, setSavingToAccount] = useState(false);
+  const [accountSaveError, setAccountSaveError] = useState("");
+  const [accountSaveNotice, setAccountSaveNotice] = useState("");
 
   useEffect(() => setDraft(field), [field]);
 
@@ -1592,8 +1644,26 @@ function FieldSetup({
     setDraft(next);
     onSave(next);
     setSavedRecently(true);
+    setAccountSaveError("");
+    setAccountSaveNotice("");
     setTimeout(() => setSavedRecently(false), 2000);
   };
+
+  async function saveToAccount() {
+    setSavingToAccount(true);
+    setAccountSaveError("");
+    setAccountSaveNotice("");
+    try {
+      await onSaveToAccount(draft);
+      setAccountSaveNotice("Field settings updated in your account.");
+    } catch (error) {
+      setAccountSaveError(
+        error instanceof Error ? error.message : "Unable to update this saved field."
+      );
+    } finally {
+      setSavingToAccount(false);
+    }
+  }
 
   const hasLocation = Number.isFinite(draft.latitude) && Number.isFinite(draft.longitude);
 
@@ -1684,14 +1754,34 @@ function FieldSetup({
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {savedRecently ? (
-              <>
-                <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                <span className="font-medium text-primary">Saved</span>
-              </>
+          {selectedSavedFieldId ? (
+            <p className="text-xs text-muted-foreground">
+              Field edits are saved on this device as you make them. Save to your account to update this saved field.
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {savedRecently ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                  <span className="font-medium text-primary">Saved</span>
+                </>
+              ) : null}
+            </div>
+            {selectedSavedFieldId ? (
+              <Button
+                type="button"
+                onClick={() => void saveToAccount()}
+                disabled={savingToAccount}
+              >
+                {savingToAccount ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {savingToAccount ? "Saving..." : "Save changes to account"}
+              </Button>
             ) : null}
           </div>
+          {accountSaveError ? <p className="text-sm text-destructive" role="alert">{accountSaveError}</p> : null}
+          {accountSaveNotice ? <p className="text-sm text-primary" role="status">{accountSaveNotice}</p> : null}
         </CardContent>
       </Card>
 
@@ -1902,7 +1992,7 @@ function MetricCard({
   );
 }
 
-function ProFeature({ label, description }: { label: string; description: string }) {
+function AccountBenefit({ label, description }: { label: string; description: string }) {
   return (
     <div className="flex gap-3 rounded-xl border border-border/40 bg-card/60 p-3.5">
       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-secondary/60" />
