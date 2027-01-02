@@ -2,7 +2,10 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSafeRedirectPath } from "@/app/lib/auth/redirects";
+import {
+  getAuthCallbackOrigin,
+  getSafeRedirectPath
+} from "@/app/lib/auth/redirects";
 import { createSupabaseServerClient } from "@/app/lib/supabase/server";
 
 export type AuthActionState = {
@@ -196,9 +199,13 @@ export async function logoutAction(
 }
 
 async function getCallbackUrl(nextPath: string) {
-  const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL;
   const requestOrigin = (await headers()).get("origin");
-  const origin = configuredOrigin || requestOrigin;
+  const origin = getAuthCallbackOrigin(
+    process.env.VERCEL_ENV,
+    process.env.NEXT_PUBLIC_SITE_URL,
+    requestOrigin,
+    process.env.VERCEL_URL
+  );
 
   if (!origin) {
     throw new Error("Set NEXT_PUBLIC_SITE_URL or send a valid request Origin.");

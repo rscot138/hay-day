@@ -1,9 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  getAuthCallbackOrigin,
   getAuthRedirect,
   getSafeRedirectPath
 } from "../app/lib/auth/redirects";
+
+test("production auth callbacks always use the Hay Days domain", () => {
+  assert.equal(
+    getAuthCallbackOrigin(
+      "production",
+      "http://localhost:3000",
+      "http://localhost:3000",
+      "hay-days-preview.vercel.app"
+    ),
+    "https://haydays.app"
+  );
+});
+
+test("preview and local auth callbacks use their own origins", () => {
+  assert.equal(
+    getAuthCallbackOrigin(
+      "preview",
+      "https://haydays.app",
+      "http://localhost:3000",
+      "hay-days-preview.vercel.app"
+    ),
+    "https://hay-days-preview.vercel.app"
+  );
+  assert.equal(
+    getAuthCallbackOrigin(undefined, undefined, "http://localhost:3000", undefined),
+    "http://localhost:3000"
+  );
+});
 
 test("safe redirects allow local destinations with query parameters", () => {
   assert.equal(

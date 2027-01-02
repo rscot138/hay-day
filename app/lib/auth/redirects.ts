@@ -7,6 +7,19 @@ const AUTH_ONLY_PATHS = new Set([
   "/auth/callback"
 ]);
 
+const PRODUCTION_SITE_ORIGIN = "https://haydays.app";
+
+export function getAuthCallbackOrigin(
+  environment: string | undefined,
+  configuredOrigin: string | undefined,
+  requestOrigin: string | null,
+  vercelUrl: string | undefined
+) {
+  if (environment === "production") return PRODUCTION_SITE_ORIGIN;
+  if (environment === "preview" && vercelUrl) return `https://${vercelUrl}`;
+  return configuredOrigin || requestOrigin;
+}
+
 export function getSafeRedirectPath(
   candidate: string | null | undefined,
   fallback: Route = "/account"

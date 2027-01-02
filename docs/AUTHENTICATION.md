@@ -47,19 +47,22 @@ Configure these only in the dedicated Hay Days Supabase project:
 3. Enable email confirmation if users should verify registration before
    signing in. The app supports either confirmation-required or immediate
    session behavior.
-4. In **Authentication → URL Configuration**, set the Site URL to the
-   application origin.
+4. In **Authentication → URL Configuration**, set the Site URL to
+   `https://haydays.app`.
 5. Add allowed redirect URLs for each environment, including:
    - `http://localhost:3000/auth/callback`
-   - `https://<hay-days-domain>/auth/callback`
+   - `https://haydays.app/auth/callback`
    - Any specifically approved preview origin callback URLs.
 6. Keep the Supabase confirmation and recovery templates compatible with the
    default PKCE flow so links return a `code` to `/auth/callback`.
 
 Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to values
-from the Hay Days project. Set `NEXT_PUBLIC_SITE_URL` to the canonical app
-origin for deployed environments; local development may use
-`http://localhost:3000`. These values are public configuration, not secrets.
+from the Hay Days project. Registration callbacks from Vercel Production always
+use `https://haydays.app`, even if `NEXT_PUBLIC_SITE_URL` is misconfigured.
+Vercel Preview callbacks use that deployment's `VERCEL_URL`; local development
+may use `http://localhost:3000`. Set `NEXT_PUBLIC_SITE_URL` to the canonical
+site origin in production for other integrations such as Stripe. These values
+are public configuration, not secrets.
 Never set Cut Sheets credentials here. Never expose
 `SUPABASE_SERVICE_ROLE_KEY` to a browser.
 
